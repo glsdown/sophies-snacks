@@ -8,6 +8,7 @@ from bs4 import BeautifulSoup, Tag
 from tqdm import tqdm
 
 from scrapers.base import BaseScraper
+from scrapers.helpers import format_number, parse_number
 
 logger = logging.getLogger(__name__)
 
@@ -353,11 +354,11 @@ class OrganixScraper(BaseScraper):
             if not field or not value:
                 continue
             parts = value.split("/")
-            per_100g[field] = _parse_number(parts[0])
+            per_100g[field] = parse_number(parts[0])
             if not has_serving:
                 per_serving[field] = per_100g[field]
             elif len(parts) > 1:
-                per_serving[field] = _parse_number(parts[1])
+                per_serving[field] = parse_number(parts[1])
 
         return per_100g, per_serving, serving_col
 
@@ -381,7 +382,7 @@ class OrganixScraper(BaseScraper):
                 grams = float(m.group(3)) * (1000 if m.group(4).lower() == "kg" else 1)
                 if m.group(1):
                     grams *= int(m.group(1)) / int(m.group(2))
-                return _format_number(grams)
+                return format_number(grams)
 
         text = f"{name or ''} {intro_text or ''}"
         weights = {
@@ -389,7 +390,7 @@ class OrganixScraper(BaseScraper):
             for w, unit in re.findall(r"(\d+(?:\.\d+)?)\s*(kg|g)\b", text, re.IGNORECASE)
         }
         if len(weights) == 1:
-            return _format_number(weights.pop())
+            return format_number(weights.pop())
         return None
 
     @staticmethod
@@ -447,13 +448,3 @@ def _parse_may_contain(sentence: str) -> list[str]:
         for item in re.split(r",|\band\b", m.group(1))
         if item.strip()
     ]
-
-
-def _parse_number(value: str) -> float | None:
-    """'15g' -> 15.0, '<0.01g' -> 0.01 (upper bound used), '' -> None"""
-    m = re.search(r"\d+(?:\.\d+)?", value)
-    return float(m.group()) if m else None
-
-
-def _format_number(value: float) -> str:
-    return f"{value:g}"
