@@ -7,7 +7,7 @@ import msgspec
 from tqdm import tqdm
 
 from scorer import add_scores
-from scrapers import KiddyliciousScraper, OrganixScraper
+from scrapers import EllasKitchenScraper, KiddyliciousScraper, OrganixScraper
 from scrapers.base import NormalisedProduct
 
 # Set logging
@@ -16,6 +16,7 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 
 
 SCRAPERS = [
+    EllasKitchenScraper(),
     KiddyliciousScraper(),
     OrganixScraper(),
 ]

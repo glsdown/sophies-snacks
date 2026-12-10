@@ -1,2 +1,3 @@
+from scrapers.ellas_kitchen import EllasKitchenScraper
 from scrapers.kiddylicious import KiddyliciousScraper
 from scrapers.organix import OrganixScraper

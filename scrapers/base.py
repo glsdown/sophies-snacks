@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 import textwrap
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -51,6 +52,12 @@ class BaseScraper(ABC):
     output_files = Path(__file__).parent.parent / "data"
     brand: str
 
+    @property
+    def file_stem(self) -> str:
+        """Brand as a file name, e.g. "Ella's Kitchen" -> "ellas-kitchen" """
+        stem = re.sub(r"[^a-z0-9]+", "-", self.brand.lower().replace("'", ""))
+        return stem.strip("-")
+
     @abstractmethod
     def scrape(self) -> list[dict]:
         """Return list of raw product dicts"""
@@ -66,20 +73,20 @@ class BaseScraper(ABC):
 
     def save_raw_product_data(self, products: list[dict]) -> None:
         """Save the raw products as json"""
-        with open(self.output_files / "raw" / f"{self.brand.lower()}.json", "w") as f:
+        with open(self.output_files / "raw" / f"{self.file_stem}.json", "w") as f:
             json.dump(products, f)
 
     def save_normalised_product_data(self, products: list[NormalisedProduct]) -> None:
         """Save the normalised products as json"""
         with open(
-            self.output_files / "normalised" / f"{self.brand.lower()}.json", "wb"
+            self.output_files / "normalised" / f"{self.file_stem}.json", "wb"
         ) as f:
             f.write(msgspec.json.encode(products))
 
     def save_error_product_data(self, products: list[dict]) -> None:
         """Save the errored products as json"""
         with open(
-            self.output_files / "errors" / f"{self.brand.lower()}.json", "w"
+            self.output_files / "errors" / f"{self.file_stem}.json", "w"
         ) as f:
             json.dump(products, f)
 

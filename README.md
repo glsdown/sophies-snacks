@@ -2,6 +2,17 @@
 
 This repository holds code for an application to provide analysis of different baby snacks available in the UK.
 
+## Scrapers
+
+- [x] Organix
+- [x] Kiddylicious
+- [x] Ella's Kitchen
+- [ ] Little Freddie
+- [ ] Little Yeos
+- [ ] Mamia
+- [ ] Piccolo
+- [ ] The Collective
+
 ## Build Plan
 
 ```
@@ -230,6 +241,7 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
   - A nutrient shown as `<0.5` is stored as `0.5` (the stated bound).
   - Organix products with only a per-100g column are given a serving size of 100g.
   - Where an Organix product says allergens are "highlighted in CAPITAL letters", the capitalised ingredient words are used as its allergens.
+  - Where an Ella's Kitchen product is in several product ranges, the first in the site's filter order is used as its category (a stop-gap until categories are consolidated).
 - **Finish each step before starting the next.** Don't jump ahead.
 - **Each file does one thing.** Scrapers scrape. The scorer scores.
 - **Raw output is never edited.** `data/raw/` is an audit trail. Re-run scrapers to update it.
@@ -237,6 +249,8 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
 
 ## Improvements
 
+- Add date of scrape to webpage
 - Easier to compare products e.g. tabulated
 - Consolidation of categories
 - Scoring per category
+- Improve formatting
