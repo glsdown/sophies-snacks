@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Baby Food Analysis</title>
+  <link id="theme-css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/flatly/bootstrap.min.css">
+</head>
+<body>
+<nav class="navbar border-bottom mb-4">
+  <div class="container">
+    <span class="navbar-brand mb-0 h1">Baby Food Analysis</span>
+    <div class="form-check form-switch mb-0">
+      <input class="form-check-input" type="checkbox" role="switch" id="theme-switch">
+      <label class="form-check-label" for="theme-switch">Dark theme</label>
+    </div>
+  </div>
+</nav>
+
+<main class="container pb-5">
+  <p class="text-body-secondary">
+    Snacks compared on nutrition per 100g. Scores run from 1 to 5, where 5 is best, and are
+    relative to the other products listed here. Anything the manufacturer's page doesn't state is
+    shown as "not available".
+  </p>
+
+  <div class="card card-body mb-4">
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label" for="search">Search</label>
+        <input id="search" type="search" class="form-control" placeholder="Name, brand or ingredient, e.g. yoghurt">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label" for="category">Category</label>
+        <select id="category" class="form-select"><option value="">All categories</option></select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label" for="age">Age</label>
+        <select id="age" class="form-select"><option value="">Any age</option></select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label" for="sort">Sort by</label>
+        <select id="sort" class="form-select"></select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label d-block">Suitable for</label>
+        <div class="form-check form-check-inline">
+          <input class="form-check-input" type="checkbox" id="vegetarian">
+          <label class="form-check-label" for="vegetarian">Vegetarian</label>
+        </div>
+        <div class="form-check form-check-inline">
+          <input class="form-check-input" type="checkbox" id="vegan">
+          <label class="form-check-label" for="vegan">Vegan</label>
+        </div>
+      </div>
+      <div class="col-12">
+        <label class="form-label d-block">Exclude products containing</label>
+        <div id="allergens"></div>
+        <div class="alert alert-warning small py-2 my-2" role="note">
+          Whilst every effort has been taken to retrieve allergens from the ingredients lists,
+          please verify them on the source product page before relying on this filter.
+        </div>
+        <div class="form-check mt-1">
+          <input class="form-check-input" type="checkbox" id="mayContain">
+          <label class="form-check-label" for="mayContain">Also exclude products that <em>may contain</em> these</label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p id="count" class="text-body-secondary"></p>
+  <div id="error" class="alert alert-danger d-none"></div>
+  <div id="products" class="row g-3"></div>
+</main>
+
+<div class="modal fade" id="detail" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="detail-title"></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="detail-body"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const THEMES = {
+  flatly: "https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/flatly/bootstrap.min.css",
+  darkly: "https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/darkly/bootstrap.min.css",
+};
+const SCORES = { sugar: "Sugar", salt: "Salt", saturates: "Saturates", fibre: "Fibre" };
+const PLACEHOLDER = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="100%" height="100%" fill="#ccc"/><text x="50%" y="50%" fill="#666" font-family="sans-serif" font-size="20" text-anchor="middle">No image</text></svg>');
+const NUTRIENTS = [
+  ["kcal", "Energy", "kcal"], ["fat", "Fat", "g"], ["saturates", "of which saturates", "g"],
+  ["carbohydrates", "Carbohydrates", "g"], ["sugar", "of which sugars", "g"],
+  ["fibre", "Fibre", "g"], ["protein", "Protein", "g"], ["salt", "Salt", "g"],
+];
+const SCORE_CLASS = { 5: "success", 4: "info", 3: "warning", 2: "warning", 1: "danger" };
+const NA = "not available";
+
+let products = [];
+const $ = (id) => document.getElementById(id);
+
+/* ---------- theme ---------- */
+function applyTheme(name) {
+  $("theme-css").href = THEMES[name];
+  $("theme-switch").checked = name === "darkly";
+  localStorage.setItem("theme", name);
+}
+$("theme-switch").addEventListener("change", (e) => applyTheme(e.target.checked ? "darkly" : "flatly"));
+applyTheme(localStorage.getItem("theme") === "darkly" ? "darkly" : "flatly");
+
+/* ---------- helpers ---------- */
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = (v, unit) => (v === null || v === undefined ? NA : `${v}${unit === "kcal" ? " kcal" : unit}`);
+const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const ageValue = (p) => { const m = /^(\d+)\+ (Months|Years)/.exec(p.age || ""); return m ? Number(m[1]) * (m[2] === "Years" ? 12 : 1) : Infinity; };
+
+function scoreBadge(label, score, value) {
+  const shown = value === null || value === undefined ? NA : `${value}g per 100g`;
+  if (score === null || score === undefined)
+    return `<span class="badge text-bg-secondary" title="Insufficient data to score">${label}: ${shown} (not scored)</span>`;
+  return `<span class="badge text-bg-${SCORE_CLASS[score]}">${label} ${score}/5 · ${shown}</span>`;
+}
+
+/* ---------- filters ---------- */
+function filtered() {
+  const q = $("search").value.trim().toLowerCase();
+  const age = $("age").value;
+  const category = $("category").value;
+  const withMay = $("mayContain").checked;
+  const excluded = [...document.querySelectorAll("#allergens input:checked")].map((i) => i.value);
+  const list = products.filter((p) =>
+    (!q || `${p.name} ${p.brand} ${(p.ingredients || []).join(" ")}`.toLowerCase().includes(q)) &&
+    (!category || p.category === category) &&
+    (!age || p.age === age) &&
+    (!$("vegetarian").checked || p.vegetarian === true) &&
+    (!$("vegan").checked || p.vegan === true) &&
+    !excluded.some((a) => (p.allergens || []).includes(a) || (withMay && (p.may_contain || []).includes(a)))
+  );
+  const sort = $("sort").value;
+  list.sort((a, b) => {
+    if (sort === "name") return a.name.localeCompare(b.name);
+    if (sort === "age") return ageValue(a) - ageValue(b) || a.name.localeCompare(b.name);
+    // best score first, products without a score last
+    const sa = a.scores?.[sort] ?? -1, sb = b.scores?.[sort] ?? -1;
+    return sb - sa || a.name.localeCompare(b.name);
+  });
+  return list;
+}
+
+function render() {
+  const list = filtered();
+  $("count").textContent = `${list.length} of ${products.length} products`;
+  $("products").innerHTML = list.map((p) => `
+    <div class="col-md-6 col-lg-4">
+      <div class="card h-100">
+        <img src="${esc(p.image_url || PLACEHOLDER)}" alt="${esc(p.name)}" loading="lazy" class="card-img-top bg-white p-2" style="height: 220px; object-fit: contain" onerror="this.onerror=null;this.src=PLACEHOLDER">
+        <div class="card-body d-flex flex-column">
+          <h5 class="card-title mb-1">${esc(p.name)}</h5>
+          <p class="text-body-secondary small mb-2">${esc(p.brand)} · ${p.age ? esc(p.age) : "age " + NA} · ${p.category ? esc(p.category) : "category " + NA}</p>
+          <div class="d-flex flex-wrap gap-1 mb-3">
+            ${Object.entries(SCORES).map(([k, label]) => scoreBadge(label, p.scores?.[k], p.per_100g?.[k])).join("")}
+          </div>
+          <div class="small mb-3">
+            ${p.vegan === true ? '<span class="badge text-bg-light border">Vegan</span>' : ""}
+            ${p.vegetarian === true ? '<span class="badge text-bg-light border">Vegetarian</span>' : ""}
+            ${(p.allergens || []).map((a) => `<span class="badge text-bg-secondary">${esc(a)}</span>`).join(" ")}
+          </div>
+          <button class="btn btn-primary btn-sm mt-auto" data-id="${esc(p.id)}">Details</button>
+        </div>
+      </div>
+    </div>`).join("") || '<p class="text-body-secondary">No products match these filters.</p>';
+}
+
+/* ---------- detail modal ---------- */
+function showDetail(id) {
+  const p = products.find((x) => x.id === id);
+  $("detail-title").textContent = p.name;
+  const rows = NUTRIENTS.map(([k, label, unit]) =>
+    `<tr><td>${label}</td><td>${num(p.per_100g?.[k], unit)}</td><td>${num(p.per_serving?.[k], unit)}</td></tr>`).join("");
+  $("detail-body").innerHTML = `
+    <img src="${esc(p.image_url || PLACEHOLDER)}" alt="${esc(p.name)}" class="img-fluid d-block mx-auto mb-3 bg-white rounded p-2" style="max-height: 260px" onerror="this.onerror=null;this.src=PLACEHOLDER">
+    <p class="text-body-secondary">${p.category ? esc(p.category) : "Category " + NA}</p>
+    <p>${p.description ? esc(p.description) : "Description " + NA}</p>
+    <h6>Ingredients</h6>
+    <p>${p.ingredients?.length ? p.ingredients.map(esc).join(", ") : NA}</p>
+    <h6>Allergens</h6>
+    <p>${p.allergens?.length ? p.allergens.map((a) => esc(titleCase(a))).join(", ") : "None stated"}</p>
+    ${p.may_contain?.length ? `<h6>May contain traces of</h6><p>${p.may_contain.map((a) => esc(titleCase(a))).join(", ")}</p>` : ""}
+    ${p.warnings?.length ? `<h6>Warnings</h6><ul>${p.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
+    <h6>Nutrition</h6>
+    <table class="table table-sm">
+      <thead><tr><th></th><th>Per 100g</th><th>Per serving${p.serving_size_g ? ` (${esc(p.serving_size_g)}g)` : ` (size ${NA})`}</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <a href="${esc(p.url)}" target="_blank" rel="noopener">View on the ${esc(p.brand)} website</a>`;
+  bootstrap.Modal.getOrCreateInstance($("detail")).show();
+}
+$("products").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-id]");
+  if (btn) showDetail(btn.dataset.id);
+});
+
+/* ---------- init ---------- */
+function setupControls() {
+  const ages = [...new Set(products.map((p) => p.age).filter(Boolean))].sort((a, b) => ageValue({ age: a }) - ageValue({ age: b }));
+  $("age").insertAdjacentHTML("beforeend", ages.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join(""));
+  const categories = [...new Set(products.map((p) => p.category).filter(Boolean))].sort();
+  $("category").insertAdjacentHTML("beforeend", categories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join(""));
+  $("sort").innerHTML =
+    '<option value="name">Name</option><option value="age">Youngest age first</option>' +
+    Object.entries(SCORES).map(([k, l]) => `<option value="${k}">${l} score (best first)</option>`).join("");
+  const allergens = [...new Set(products.flatMap((p) => [...(p.allergens || []), ...(p.may_contain || [])]))].sort();
+  $("allergens").innerHTML = allergens.map((a) => `
+    <div class="form-check form-check-inline">
+      <input class="form-check-input" type="checkbox" id="al-${esc(a)}" value="${esc(a)}">
+      <label class="form-check-label" for="al-${esc(a)}">${esc(titleCase(a))}</label>
+    </div>`).join("") || `<span class="text-body-secondary">${NA}</span>`;
+  document.querySelectorAll("#search,#category,#age,#sort,#vegetarian,#vegan,#mayContain,#allergens input").forEach((el) =>
+    el.addEventListener(el.id === "search" ? "input" : "change", render));
+}
+
+fetch("products.json")
+  .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+  .then((data) => { products = data; setupControls(); render(); })
+  .catch((e) => {
+    $("error").classList.remove("d-none");
+    $("error").textContent = `Could not load products.json (${e.message}). If you opened this file directly, serve the folder instead: python3 -m http.server --directory site`;
+  });
+</script>
+</body>
+</html>
