@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars and fill in
+domain_name      = "snacks.example.com"
+hosted_zone_name = "example.com"
+budget_alert_email = "you@example.com"
+# bucket_name    = "defaults to domain_name"
+# region         = "eu-west-2"

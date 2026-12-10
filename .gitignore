@@ -6,3 +6,8 @@ data/raw/*
 data/normalised/*
 !data/normalised/
 !data/normalised/manual.json
+# Terraform
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/terraform.tfvars
