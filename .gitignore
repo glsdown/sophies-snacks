@@ -1,0 +1,8 @@
+__pycache__
+
+# Ignore data files (except manual product list)
+data/*
+data/raw/*
+data/normalised/*
+!data/normalised/
+!data/normalised/manual.json
