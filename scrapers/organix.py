@@ -298,6 +298,10 @@ class OrganixScraper(BaseScraper):
                 warnings.append(value)
                 may_contain += _parse_may_contain(value)
 
+        # Anything vegan is also vegetarian, even if the page only lists "Vegan"
+        if vegan is True:
+            vegetarian = True
+
         # De-duplicate, preserving order
         return (
             list(dict.fromkeys(allergens)),
