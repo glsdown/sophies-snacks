@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 import msgspec
+from tqdm import tqdm
 
 logger = logging.getLogger()
 
@@ -25,7 +26,7 @@ class NormalisedProduct(msgspec.Struct):
     id: str | None = None
     brand: str | None = None
     name: str | None = None
-    source: str | None = None
+    source: str | None = "scraped"
     serving_size_g: str | None = None
     age: str | None = None
     url: str | None = None
@@ -62,17 +63,21 @@ class BaseScraper(ABC):
 
     def save_raw_product_data(self, products: list[dict]) -> None:
         """Save the raw products as json"""
-        with open(self.output_files / "raw" / f"{self.brand}.json", "w") as f:
+        with open(self.output_files / "raw" / f"{self.brand.lower()}.json", "w") as f:
             json.dump(products, f)
 
     def save_normalised_product_data(self, products: list[NormalisedProduct]) -> None:
         """Save the normalised products as json"""
-        with open(self.output_files / "normalised" / f"{self.brand}.json", "w") as f:
+        with open(
+            self.output_files / "normalised" / f"{self.brand.lower()}.json", "wb"
+        ) as f:
             f.write(msgspec.json.encode(products))
 
     def save_error_product_data(self, products: list[dict]) -> None:
         """Save the errored products as json"""
-        with open(self.output_files / "errors" / f"{self.brand}.json", "w") as f:
+        with open(
+            self.output_files / "errors" / f"{self.brand.lower()}.json", "w"
+        ) as f:
             json.dump(products, f)
 
     def process(self) -> tuple[list[NormalisedProduct], list[dict]]:
@@ -87,10 +92,10 @@ class BaseScraper(ABC):
         # Clean products
         final_list = []
         error_list = []
-        for product in products:
+        for product in tqdm(products, desc=f"Normalising {self.brand}", unit="product"):
             try:
                 # Clean up the product
-                clean_product = self.clean(product=product)
+                clean_product = self.normalise(product=product)
                 # Convert to the correct type
                 clean_product = msgspec.convert(clean_product, type=NormalisedProduct)
                 final_list.append(clean_product)
@@ -105,7 +110,7 @@ class BaseScraper(ABC):
                     """
                 )
                 logger.error(error_message)
-                error_list.append({"error": e, "product": product})
+                error_list.append({"error": str(e), "product": product})
 
         # Store the data
         self.save_normalised_product_data(final_list)
