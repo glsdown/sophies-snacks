@@ -1,0 +1,4 @@
+aiohttp>=3.12
+beautifulsoup4>=4.13
+msgspec>=0.19
+tqdm>=4.67
