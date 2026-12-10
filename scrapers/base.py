@@ -31,8 +31,11 @@ class NormalisedProduct(msgspec.Struct):
     age: str | None = None
     url: str | None = None
     description: str | None = None
+    image_url: str | None = None
+    category: str | None = None
     ingredients: list[str] = msgspec.field(default_factory=list)
     allergens: list[str] = msgspec.field(default_factory=list)
+    may_contain: list[str] = msgspec.field(default_factory=list)
     warnings: list[str] = msgspec.field(default_factory=list)
     vegetarian: bool | Literal["unknown"] = "unknown"
     vegan: bool | Literal["unknown"] = "unknown"

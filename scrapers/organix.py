@@ -47,7 +47,8 @@ class OrganixScraper(BaseScraper):
         ) as session:
             links = await self._get_product_links(session)
             logger.info(f"Found {len(links)} Organix product links")
-            ages = await self._get_age_filters(session)
+            ages = await self._get_filter_map(session, "Age")
+            food_types = await self._get_filter_map(session, "Food Type")
 
             products = []
             for url in tqdm(links, desc="Scraping Organix products", unit="product"):
@@ -55,6 +56,7 @@ class OrganixScraper(BaseScraper):
                 if html is not None:
                     product = self._extract_raw_product(url, html)
                     product["age_filters"] = ages.get(url, [])
+                    product["food_type_filters"] = food_types.get(url, [])
                     products.append(product)
                 await asyncio.sleep(self.rate_limit_s)
             return products
@@ -92,28 +94,33 @@ class OrganixScraper(BaseScraper):
         # De-duplicate, preserving order
         return list(dict.fromkeys(links))
 
-    async def _get_age_filters(
-        self, session: aiohttp.ClientSession
+    async def _get_filter_map(
+        self, session: aiohttp.ClientSession, group_label: str
     ) -> dict[str, list[str]]:
-        """Map product URL -> age filter labels from the listing's 'Age' filter, e.g. '12 months +'"""
+        """
+        Map product URL -> labels from one group of the listing's filter
+        (e.g. 'Age' -> '12 months +', 'Food Type' -> 'Fruit Snacks')
+        """
         html = await self._fetch(session, self.listing_url)
         if html is None:
             return {}
         soup = BeautifulSoup(html, "html.parser")
-        group = soup.select_one('select[name="tags[]"] optgroup[label="Age"]')
+        group = soup.select_one(
+            f'select[name="tags[]"] optgroup[label="{group_label}"]'
+        )
         if group is None:
-            logger.warning("Age filter not found on listing page")
+            logger.warning(f"'{group_label}' filter not found on listing page")
             return {}
 
-        ages: dict[str, list[str]] = {}
+        mapping: dict[str, list[str]] = {}
         for option in group.find_all("option"):
             await asyncio.sleep(self.rate_limit_s)
             label = option.get_text(strip=True)
             for url in await self._get_product_links(
                 session, f"tags%5B%5D={option['value']}"
             ):
-                ages.setdefault(url, []).append(label)
-        return ages
+                mapping.setdefault(url, []).append(label)
+        return mapping
 
     def _extract_product_links(self, soup: BeautifulSoup) -> list[str]:
         links = []
@@ -200,7 +207,10 @@ class OrganixScraper(BaseScraper):
         allergen_rows = _find_table(tables, "allergens")
         nutrition_rows = _find_table(tables, "nutritional information")
 
-        allergens, warnings, vegetarian, vegan = self._parse_allergens(allergen_rows)
+        ingredient_rows = _find_table(tables, "ingredients")
+        allergens, may_contain, warnings, vegetarian, vegan = self._parse_allergens(
+            allergen_rows, ingredient_rows
+        )
         per_100g, per_serving, serving_header = self._parse_nutrition(nutrition_rows)
 
         return {
@@ -214,8 +224,11 @@ class OrganixScraper(BaseScraper):
             "age": self._parse_age(product.get("age_filters"), product.get("page_title")),
             "url": url,
             "description": product.get("banner_text"),
-            "ingredients": self._parse_ingredients(_find_table(tables, "ingredients")),
+            "image_url": product.get("image_url"),
+            "category": self._parse_category(product.get("food_type_filters")),
+            "ingredients": self._parse_ingredients(ingredient_rows),
             "allergens": allergens,
+            "may_contain": may_contain,
             "warnings": warnings,
             "vegetarian": vegetarian,
             "vegan": vegan,
@@ -236,31 +249,72 @@ class OrganixScraper(BaseScraper):
 
     @staticmethod
     def _parse_allergens(
-        rows: list[dict],
-    ) -> tuple[list[str], list[str], bool | str, bool | str]:
+        rows: list[dict], ingredient_rows: list[dict]
+    ) -> tuple[list[str], list[str], list[str], bool | str, bool | str]:
+        """
+        Returns (allergens, may_contain, warnings, vegetarian, vegan).
+
+        - 'This product contains: Gluten, Oats' -> allergens ['gluten', 'oats']
+        - 'May contain traces of Tree Nuts and Milk as ...' (wherever it appears)
+          -> kept word for word in warnings, and the stated items go in may_contain
+        - 'For allergens ... see ingredients highlighted in CAPITAL letters.'
+          -> kept in warnings, and allergens are the capitalised words in the
+          ingredient names (e.g. 'Wholegrain OATS' -> 'oats')
+        """
         allergens: list[str] = []
+        may_contain: list[str] = []
         warnings: list[str] = []
         vegetarian: bool | str = "unknown"
         vegan: bool | str = "unknown"
 
         for row in rows:
             label = (row.get("label") or "").lower()
-            value = row.get("value") or ""
+            value = (row.get("value") or "").strip()
             if not value:
                 continue
+            lowered = value.lower()
             if "this product contains" in label:
-                if value.strip().lower() != "no allergens":
-                    allergens = [a.strip().lower() for a in value.split(",") if a.strip()]
+                if lowered == "no allergens":
+                    continue
+                if lowered.startswith("for allergens"):
+                    warnings.append(value)
+                    allergens += [
+                        word.lower()
+                        for ingredient in ingredient_rows
+                        for word in re.findall(r"\b[A-Z]{3,}\b", ingredient.get("label") or "")
+                    ]
+                elif lowered.startswith("may contain"):
+                    warnings.append(value)
+                    may_contain += _parse_may_contain(value)
+                else:
+                    allergens += [a.strip().lower() for a in value.split(",") if a.strip()]
             elif "suitable for" in label:
                 suitable = {s.strip().lower() for s in value.split(",")}
                 if "vegetarian" in suitable:
                     vegetarian = True
                 if "vegan" in suitable:
                     vegan = True
-            elif "please note" in label or value.lower().startswith("may contain"):
+            elif "please note" in label or lowered.startswith("may contain"):
                 warnings.append(value)
+                may_contain += _parse_may_contain(value)
 
-        return allergens, warnings, vegetarian, vegan
+        # De-duplicate, preserving order
+        return (
+            list(dict.fromkeys(allergens)),
+            list(dict.fromkeys(may_contain)),
+            list(dict.fromkeys(warnings)),
+            vegetarian,
+            vegan,
+        )
+
+    @staticmethod
+    def _parse_category(food_types: list[str] | None) -> str | None:
+        """The listing's 'Food Type' filter label. None if absent."""
+        if not food_types:
+            return None
+        if len(food_types) > 1:
+            raise ValueError(f"Product is in several food types: {food_types}")
+        return food_types[0]
 
     @staticmethod
     def _parse_nutrition(rows: list[dict]) -> tuple[dict, dict, str | None]:
@@ -372,6 +426,23 @@ def _find_table(tables: dict[str, list[dict]], keyword: str) -> list[dict]:
         if keyword in heading.lower():
             return rows
     return []
+
+
+def _parse_may_contain(sentence: str) -> list[str]:
+    """
+    'May contain traces of Tree Nuts, Soya and Milk as this food is made in...'
+    -> ['tree nuts', 'soya', 'milk']. Empty if the sentence doesn't fit.
+    """
+    m = re.match(
+        r"may contain(?: traces of)?\s+(.+?)(?:\s+as\s+this\b|\.|$)", sentence.strip(), re.I
+    )
+    if not m:
+        return []
+    return [
+        item.strip().lower()
+        for item in re.split(r",|\band\b", m.group(1))
+        if item.strip()
+    ]
 
 
 def _parse_number(value: str) -> float | None:
