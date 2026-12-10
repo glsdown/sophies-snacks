@@ -41,7 +41,7 @@ def score_field(values: list[float | None], better: str) -> list[int | None]:
     return scores
 
 
-def main() -> None:
+def add_scores() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     data_folder = Path(__file__).parent / "data"
     input_file = data_folder / "all_products.json"
@@ -65,4 +65,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    add_scores()
