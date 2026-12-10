@@ -3,13 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Baby Food Analysis</title>
+  <title>Sophie's Snacks</title>
+  <link rel="icon" href="images/sophies-snacks-face-favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="images/sophies-snacks-favicon.png">
   <link id="theme-css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/flatly/bootstrap.min.css">
+  <style>
+    /* White text on the orange/yellow score badges is hard to read in both themes */
+    .badge.text-bg-warning { color: #212529 !important; }
+  </style>
 </head>
 <body>
-<nav class="navbar border-bottom mb-4">
+<nav class="navbar border-bottom mb-4 py-2">
   <div class="container">
-    <span class="navbar-brand mb-0 h1">Baby Food Analysis</span>
+    <span class="navbar-brand text-body mb-0 h1 d-flex align-items-center gap-3">
+      <img src="images/sophies-snacks-logo.png" alt="Sophie's Snacks" height="72" class="d-block">
+      <span>Sophie's Snacks</span>
+    </span>
     <div class="form-check form-switch mb-0">
       <input class="form-check-input" type="checkbox" role="switch" id="theme-switch">
       <label class="form-check-label" for="theme-switch">Dark theme</label>
@@ -26,46 +35,48 @@
 
   <div class="card card-body mb-4">
     <div class="row g-3">
-      <div class="col-md-4">
+      <div class="col-12 col-lg-5">
         <label class="form-label" for="search">Search</label>
         <input id="search" type="search" class="form-control" placeholder="Name, brand or ingredient, e.g. yoghurt">
       </div>
-      <div class="col-md-2">
+      <div class="col-12 col-md-4 col-lg-3">
         <label class="form-label" for="category">Category</label>
         <select id="category" class="form-select"><option value="">All categories</option></select>
       </div>
-      <div class="col-md-2">
+      <div class="col-6 col-md-4 col-lg-2">
         <label class="form-label" for="age">Age</label>
         <select id="age" class="form-select"><option value="">Any age</option></select>
       </div>
-      <div class="col-md-2">
+      <div class="col-6 col-md-4 col-lg-2">
         <label class="form-label" for="sort">Sort by</label>
         <select id="sort" class="form-select"></select>
       </div>
-      <div class="col-md-2">
-        <label class="form-label d-block">Suitable for</label>
-        <div class="form-check form-check-inline">
-          <input class="form-check-input" type="checkbox" id="vegetarian">
-          <label class="form-check-label" for="vegetarian">Vegetarian</label>
-        </div>
-        <div class="form-check form-check-inline">
-          <input class="form-check-input" type="checkbox" id="vegan">
-          <label class="form-check-label" for="vegan">Vegan</label>
-        </div>
+    </div>
+
+    <hr class="my-3">
+
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+      <span class="fw-semibold">Suitable for</span>
+      <div class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" id="vegetarian">
+        <label class="form-check-label" for="vegetarian">Vegetarian</label>
       </div>
-      <div class="col-12">
-        <label class="form-label d-block">Exclude products containing</label>
-        <div id="allergens"></div>
-        <div class="alert alert-warning small py-2 my-2" role="note">
-          Whilst every effort has been taken to retrieve allergens from the ingredients lists,
-          please verify them on the source product page before relying on this filter.
-        </div>
-        <div class="form-check mt-1">
-          <input class="form-check-input" type="checkbox" id="mayContain">
-          <label class="form-check-label" for="mayContain">Also exclude products that <em>may contain</em> these</label>
-        </div>
+      <div class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" id="vegan">
+        <label class="form-check-label" for="vegan">Vegan</label>
       </div>
     </div>
+
+    <div class="fw-semibold mb-2">Exclude products containing</div>
+    <div id="allergens" class="d-flex flex-wrap column-gap-3 row-gap-1 mb-2"></div>
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="checkbox" id="mayContain">
+      <label class="form-check-label" for="mayContain">Also exclude products that <em>may contain</em> these</label>
+    </div>
+    <p class="small mb-0 ps-3 border-start border-4 border-warning" role="note">
+      Whilst every effort has been taken to retrieve allergens from the ingredients lists,
+      please verify them on the source product page before relying on this filter.
+    </p>
   </div>
 
   <p id="count" class="text-body-secondary"></p>
@@ -137,7 +148,7 @@ function filtered() {
     (!q || `${p.name} ${p.brand} ${(p.ingredients || []).join(" ")}`.toLowerCase().includes(q)) &&
     (!category || p.category === category) &&
     (!age || p.age === age) &&
-    (!$("vegetarian").checked || p.vegetarian === true) &&
+    (!$("vegetarian").checked || p.vegetarian === true || p.vegan === true) &&
     (!$("vegan").checked || p.vegan === true) &&
     !excluded.some((a) => (p.allergens || []).includes(a) || (withMay && (p.may_contain || []).includes(a)))
   );
@@ -216,7 +227,7 @@ function setupControls() {
     Object.entries(SCORES).map(([k, l]) => `<option value="${k}">${l} score (best first)</option>`).join("");
   const allergens = [...new Set(products.flatMap((p) => [...(p.allergens || []), ...(p.may_contain || [])]))].sort();
   $("allergens").innerHTML = allergens.map((a) => `
-    <div class="form-check form-check-inline">
+    <div class="form-check mb-0">
       <input class="form-check-input" type="checkbox" id="al-${esc(a)}" value="${esc(a)}">
       <label class="form-check-label" for="al-${esc(a)}">${esc(titleCase(a))}</label>
     </div>`).join("") || `<span class="text-body-secondary">${NA}</span>`;
