@@ -123,8 +123,7 @@ from scrapers.organix import OrganixScraper
 SCRAPERS = [OrganixScraper()]
 
 for scraper in SCRAPERS:
-    scraper.scrape()
-    scraper.normalise()
+    scraper.process()
 
 ```
 
