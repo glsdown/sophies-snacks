@@ -62,6 +62,8 @@ def apply_category(product: NormalisedProduct) -> NormalisedProduct:
     product.category = consolidate_category(
         product.brand, product.range, product.name
     )
+    if product.category is None:
+        logger.warning(f"No category for {product.brand}: {product.name}")
     return product
 
 

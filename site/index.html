@@ -130,11 +130,12 @@ const num = (v, unit) => (v === null || v === undefined ? NA : `${v}${unit === "
 const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ageValue = (p) => { const m = /^(\d+)\+ (Months|Years)/.exec(p.age || ""); return m ? Number(m[1]) * (m[2] === "Years" ? 12 : 1) : Infinity; };
 
-function scoreBadge(label, score, value) {
+function scoreBadge(label, score, value, catScore, category) {
   const shown = value === null || value === undefined ? NA : `${value}g per 100g`;
   if (score === null || score === undefined)
     return `<span class="badge text-bg-secondary" title="Insufficient data to score">${label}: ${shown} (not scored)</span>`;
-  return `<span class="badge text-bg-${SCORE_CLASS[score]}">${label} ${score}/5 · ${shown}</span>`;
+  const inCat = catScore == null ? "" : ` (${esc(category)} ${catScore}/5)`;
+  return `<span class="badge text-bg-${SCORE_CLASS[score]}">${label} ${score}/5${inCat} · ${shown}</span>`;
 }
 
 /* ---------- filters ---------- */
@@ -157,8 +158,14 @@ function filtered() {
     if (sort === "name") return a.name.localeCompare(b.name);
     if (sort === "age") return ageValue(a) - ageValue(b) || a.name.localeCompare(b.name);
     // best score first, products without a score last
-    const sa = a.scores?.[sort] ?? -1, sb = b.scores?.[sort] ?? -1;
-    return sb - sa || a.name.localeCompare(b.name);
+    // (the category score when a category is selected, else the overall score)
+    const scoreOf = (p) => (category ? p.category_scores : p.scores)?.[sort] ?? -1;
+    const sa = scoreOf(a), sb = scoreOf(b);
+    // within a score band, the better actual value first (fibre: higher; others: lower); missing last
+    const va = a.per_100g?.[sort], vb = b.per_100g?.[sort];
+    const dir = sort === "fibre" ? -1 : 1;
+    const byValue = va == null || vb == null ? (va == null) - (vb == null) : dir * (va - vb);
+    return sb - sa || byValue || a.name.localeCompare(b.name);
   });
   return list;
 }
@@ -174,13 +181,14 @@ function render() {
           <h5 class="card-title mb-1">${esc(p.name)}</h5>
           <p class="text-body-secondary small mb-2">${esc(p.brand)} · ${p.age ? esc(p.age) : "age " + NA} · ${p.category ? esc(p.category) : "category " + NA}</p>
           <div class="d-flex flex-wrap gap-1 mb-3">
-            ${Object.entries(SCORES).map(([k, label]) => scoreBadge(label, p.scores?.[k], p.per_100g?.[k])).join("")}
+            ${Object.entries(SCORES).map(([k, label]) => scoreBadge(label, p.scores?.[k], p.per_100g?.[k], p.category_scores?.[k], p.category)).join("")}
           </div>
           <div class="small mb-3">
             ${p.vegan === true ? '<span class="badge text-bg-light border">Vegan</span>' : ""}
             ${p.vegetarian === true ? '<span class="badge text-bg-light border">Vegetarian</span>' : ""}
             ${(p.allergens || []).map((a) => `<span class="badge text-bg-secondary">${esc(a)}</span>`).join(" ")}
           </div>
+          <p class="text-body-secondary small mb-2">${p.scraped_at ? (p.source === "manual" ? "Entered " : "Scraped ") + esc(p.scraped_at) : "Scrape date " + NA}</p>
           <button class="btn btn-primary btn-sm mt-auto" data-id="${esc(p.id)}">Details</button>
         </div>
       </div>
@@ -205,9 +213,10 @@ function showDetail(id) {
     ${p.warnings?.length ? `<h6>Warnings</h6><ul>${p.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
     <h6>Nutrition</h6>
     <table class="table table-sm">
-      <thead><tr><th></th><th>Per 100g</th><th>Per serving${p.serving_size_g ? ` (${esc(p.serving_size_g)}g)` : ` (size ${NA})`}</th></tr></thead>
+      <thead><tr><th></th><th>Per 100g${p.nutrition_calculated === "per_100g" ? " (calculated)" : ""}</th><th>Per serving${p.serving_size_g ? ` (${esc(p.serving_size_g)}g)` : ` (size ${NA})`}${p.nutrition_calculated === "per_serving" ? " (calculated)" : ""}</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
+    <p class="small text-body-secondary mt-2 mb-1">${p.scraped_at ? (p.source === "manual" ? "Entered " : "Scraped ") + esc(p.scraped_at) : "Scrape date " + NA}</p>
     <a href="${esc(p.url)}" target="_blank" rel="noopener">View on the ${esc(p.brand)} website</a>`;
   bootstrap.Modal.getOrCreateInstance($("detail")).show();
 }
@@ -225,6 +234,7 @@ function setupControls() {
   $("sort").innerHTML =
     '<option value="name">Name</option><option value="age">Youngest age first</option>' +
     Object.entries(SCORES).map(([k, l]) => `<option value="${k}">${l} score (best first)</option>`).join("");
+  $("sort").value = "sugar";
   const allergens = [...new Set(products.flatMap((p) => [...(p.allergens || []), ...(p.may_contain || [])]))].sort();
   $("allergens").innerHTML = allergens.map((a) => `
     <div class="form-check mb-0">

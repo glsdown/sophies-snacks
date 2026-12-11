@@ -58,6 +58,19 @@ def add_scores() -> None:
         for product, score in zip(products, scores):
             product.setdefault("scores", {})[field] = score
 
+    # Second level: scores among the products in the same category
+    by_category: dict[str, list[dict]] = {}
+    for product in products:
+        if product.get("category"):
+            by_category.setdefault(product["category"], []).append(product)
+    for product in products:
+        product["category_scores"] = {}
+    for category, members in by_category.items():
+        for field, better in SCORED_FIELDS.items():
+            values = [(p.get("per_100g") or {}).get(field) for p in members]
+            for product, score in zip(members, score_field(values, better)):
+                product["category_scores"][field] = score
+
     output_file.parent.mkdir(exist_ok=True)
     with open(output_file, "w") as f:
         json.dump(products, f)

@@ -119,11 +119,23 @@ RANGE_CATEGORIES = {
         "biscuits and savouries": _BB, "oaty bars, flapjacks and bites": _BB,
         "puffs and rice cakes": _S, "fruit snacks": _S,
     },
-    "Piccolo": {"pouches": _P},
+    "Piccolo": {"pouches": _P, "cooking range": _M},
 }
 # Whole brands in one category, except for the ranges listed above
 BRAND_CATEGORIES = {"Little Yeos": _Y, "The Collective": _Y}
 RANGE_OVERRIDES = {("The Collective", "pudstars"): _PU}
+# Piccolo fruit and veg purées whose names give no hint of what they are
+NAME_OVERRIDES = {
+    ("Piccolo", name): _P
+    for name in (
+        "Piccolo Apple, Banana & Blueberry",
+        "Piccolo Sweet Potato, Beetroot, Pear & Apple",
+        "Piccolo Carrot, Sweet Potato & Butternut Squash",
+        "Piccolo Strawberry Banana & Peach",
+        "Piccolo Organic Apple, Banana & Kale 100g",
+        "Piccolo Pear, Apple & Spring Greens",
+    )
+}
 
 NAME_KEYWORDS = [
     (("melties", "crisplets", "puffs", "twirls", "squares", "crispy sticks",
@@ -132,7 +144,7 @@ NAME_KEYWORDS = [
     (("yoghurt", "yogurt", "yog*rt"), _Y),
     (("custard",), _PU),
     (("brekkie", "porridge"), _B),
-    (("squeezy", "smoothie", "pouch"), _P),
+    (("squeezy", "smoothie", "pouch", "blends"), _P),
     (("pasta stars", "chicken dinner", "macaroni", "curry", "paella",
       "beef", "chicken", "casserole", "bowl"), _M),
 ]
@@ -149,6 +161,8 @@ def consolidate_category(
         return BRAND_CATEGORIES[brand]
     if category := RANGE_CATEGORIES.get(brand, {}).get(key):
         return category
+    if (brand, name) in NAME_OVERRIDES:
+        return NAME_OVERRIDES[(brand, name)]
     lowered = (name or "").lower()
     for keywords, category in NAME_KEYWORDS:
         if any(k in lowered for k in keywords):
