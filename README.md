@@ -65,6 +65,84 @@ baby-food-app/
 └── requirements.txt
 ```
 
+## Developer Guide
+
+### Prerequisites
+
+- Python 3.13 and `pip install -r requirements.txt`.
+- Google Chrome installed. The Collective scraper drives it with Playwright, so no `playwright install` is needed.
+- For deploying: [Terraform](https://developer.hashicorp.com/terraform/install) (1.5 or later), the [AWS CLI](https://aws.amazon.com/cli/) and AWS credentials for the account (`aws configure`, or SSO).
+- An existing Route 53 hosted zone for the domain the site will use.
+- On an Apple Silicon Mac, use an arm64 Terraform build (with tfenv: `TFENV_ARCH=arm64 tfenv install`). The Intel build runs very slowly under Rosetta.
+
+### Running the pipeline end to end
+
+```bash
+python3 orchestrator.py
+```
+
+This runs every scraper in `SCRAPERS`, then combines, de-duplicates and scores:
+
+1. Each scraper writes `data/raw/<brand>.json` (as found), `data/normalised/<brand>.json` and `data/errors/<brand>.json` (products that couldn't be normalised, with the reason).
+2. `data/normalised/*.json`, including the hand-entered `manual.json`, is combined into `data/all_products.json`.
+3. `dedupe.py` removes duplicates from it and writes `data/dedupe_report.json`.
+4. `scorer.py` adds scores and writes `site/products.json`, which the site loads.
+
+Scraping all brands takes a few minutes. The Collective runs Chrome in the background (headless).
+
+`orchestrator.py` takes options, so you can run less than everything (`python3 orchestrator.py --help` lists them):
+
+| Command | What it does |
+|---|---|
+| `python3 orchestrator.py` | Scrape every brand, then combine, de-duplicate and score |
+| `python3 orchestrator.py -b heinz -b organix` | Scrape just those brands (use the file name, e.g. `ellas-kitchen`, or the brand name), then combine, de-duplicate and score everything |
+| `python3 orchestrator.py --renormalise` | Re-normalise the saved `data/raw/` files instead of scraping (add `-b` for some brands). Use it after changing a scraper's `normalise()` |
+| `python3 orchestrator.py --combine-only` | Skip scraping and normalising; just combine, de-duplicate and score. Use it after editing `manual.json` or `dedupe.py` |
+| `python3 orchestrator.py --list` | List the brands that will run |
+| `python3 orchestrator.py --serve` | Add to any of the above to serve `site/` at http://localhost:8000 afterwards (`--serve 9000` for another port) |
+
+Brands are still limited to those in the `SCRAPERS` list in `orchestrator.py`. Opening `index.html` as a file doesn't work, because browsers block the `fetch` of `products.json`, so use `--serve` (or `python3 -m http.server --directory site`).
+
+Check `data/errors/` after a run: some errors are expected (Piccolo's non-food pages, Heinz's single-item listings), but a sudden rise means a site changed. Sites that block automated access (Mamia, Hipp, Sainsbury's, Tesco) are not scraped and are entered by hand in `manual.json`.
+
+### First-time infrastructure setup (Terraform)
+
+The site is S3 (private) behind CloudFront, with an ACM certificate and a Route 53 record, plus a $1 monthly budget alert on CloudFront and S3. Everything is tagged `Project=sophies-snacks`.
+
+```bash
+cd terraform
+cp terraform.tfvars.example terraform.tfvars   # then edit it
+terraform init
+terraform plan
+terraform apply
+```
+
+`terraform.tfvars` needs:
+
+| Variable | Meaning |
+|---|---|
+| `domain_name` | The site's address, e.g. `snacks.example.com` |
+| `hosted_zone_name` | The existing Route 53 zone containing it, e.g. `example.com` |
+| `budget_alert_email` | Where the cost alerts go (check its inbox after applying, in case AWS asks you to confirm) |
+| `bucket_name` | Optional, defaults to `domain_name` |
+| `region` | Optional, defaults to `eu-west-2` (the certificate is always created in `us-east-1`, as CloudFront requires) |
+
+The first apply takes several minutes while the certificate is validated through DNS and CloudFront is created. After it, `terraform output` shows `bucket_name`, `distribution_id` and `site_url`.
+
+`terraform.tfvars` and the state file are git-ignored. The state is local, so keep a copy of `terraform/terraform.tfstate`: without it Terraform can't manage the existing resources.
+
+### Deploying
+
+After running the pipeline (or changing `site/index.html`):
+
+```bash
+./deploy.sh
+```
+
+This syncs `site/` to the S3 bucket (deleting files that are no longer in `site/`, and skipping `.DS_Store` and `.zip` files) and invalidates `/index.html` and `/products.json` in CloudFront, so changes show within a minute or so. It reads the bucket and distribution from the Terraform outputs, or from the `BUCKET` and `DISTRIBUTION_ID` environment variables if set, which lets it run from a machine without the Terraform state.
+
+A typical data refresh is: `python3 orchestrator.py`, check `data/errors/` and `data/dedupe_report.json`, look at the site locally, then `./deploy.sh`.
+
 ---
 
 ## Build Phases

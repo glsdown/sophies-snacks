@@ -212,6 +212,20 @@ class BaseScraper(ABC):
             fill_missing_nutrition(product)
         return final_list, error_list
 
+    def renormalise(self) -> tuple[list[NormalisedProduct], list[dict]]:
+        """
+        Normalise the saved raw data again, without scraping.
+        scraped_at is the date the raw file was saved.
+        """
+        raw_file = self.output_files / "raw" / f"{self.file_stem}.json"
+        with open(raw_file) as f:
+            products = json.load(f)
+        scraped_at = date.fromtimestamp(raw_file.stat().st_mtime).isoformat()
+        final_list, error_list = self.normalise_products(products, scraped_at)
+        self.save_normalised_product_data(final_list)
+        self.save_error_product_data(error_list)
+        return final_list, error_list
+
     def process(self) -> tuple[list[NormalisedProduct], list[dict]]:
         """Returns a cleaned list of products scraped from the site"""
 
