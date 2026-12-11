@@ -8,7 +8,7 @@ This repository holds code for an application to provide analysis of different b
 - [x] Kiddylicious (https://www.kiddylicious.com/gb/get-know-our-yummy-range)
 - [x] Ella's Kitchen (https://www.ellaskitchen.co.uk/shop/all-products)
 - [x] The Collective (https://www.thecollectivedairy.com/introducin-our-yogs) — Pudstars are hand-entered in `manual.json`
-- [ ] Little Freddie (https://littlefreddie.com/products)
+- [x] Little Freddie (https://littlefreddie.com/products)
 - [ ] Little Yeos (https://www.yeovalley.co.uk/our-food/little-yeos)
 - [ ] Mamia (https://www.aldi.co.uk/products/baby-toddler/baby-snacks-finger-food/k/1588161416978057002)
 - [ ] Piccolo (https://www.mylittlepiccolo.com/product-category/babies/)
@@ -261,6 +261,7 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
 
 - Add date of scrape to webpage
 - Add de-duplication step (e.g. multipacks vs individual items)
+- Calculate the "per serving" or "per 100g" when the pack size and nutritional information is known
 - Easier to compare products e.g. tabulated
 - Consolidation of categories
 - Scoring per category

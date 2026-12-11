@@ -6,9 +6,9 @@ from pathlib import Path
 import msgspec
 from tqdm import tqdm
 
+# Local imports
+import scrapers
 from scorer import add_scores
-from scrapers import EllasKitchenScraper, KiddyliciousScraper, OrganixScraper
-from scrapers.base import NormalisedProduct
 
 # Set logging
 logger = logging.getLogger()
@@ -16,9 +16,11 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 
 
 SCRAPERS = [
-    EllasKitchenScraper(),
-    KiddyliciousScraper(),
-    OrganixScraper(),
+    # scrapers.EllasKitchenScraper(),
+    # scrapers.KiddyliciousScraper(),
+    scrapers.LittleFreddieScraper(),
+    # scrapers.OrganixScraper(),
+    scrapers.TheCollectiveScraper(),
 ]
 
 
@@ -48,7 +50,8 @@ def combine_normalised_products():
                     try:
                         # Convert to the correct type
                         clean_product = msgspec.convert(
-                            {**product, "source": "manual"}, type=NormalisedProduct
+                            {**product, "source": "manual"},
+                            type=scrapers.NormalisedProduct,
                         )
                         products.append(msgspec.to_builtins(clean_product))
                     except Exception as e:
