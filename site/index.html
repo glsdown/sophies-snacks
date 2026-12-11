@@ -80,13 +80,17 @@
             <h2 class="h5 mb-0">Filters</h2>
             <button id="sidebar-hide" class="btn btn-neutral btn-sm d-none d-lg-inline-block" type="button" aria-controls="sidebar" aria-expanded="true">Hide filters</button>
           </div>
+          <button id="clear-filters" class="btn btn-neutral btn-sm w-100 mb-2" type="button">Clear filters</button>
           <div class="mb-2">
             <label class="form-label small mb-1" for="category">Category</label>
             <select id="category" class="form-select form-select-sm"><option value="">All categories</option></select>
           </div>
           <div class="mb-2">
-            <label class="form-label small mb-1" for="brand">Brand</label>
-            <select id="brand" class="form-select form-select-sm"><option value="">All brands</option></select>
+            <label class="form-label small mb-1" for="brand-button">Brand</label>
+            <div class="dropdown" id="brand">
+              <button id="brand-button" class="form-select form-select-sm text-start" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">All brands</button>
+              <div id="brand-menu" class="dropdown-menu w-100 p-2"></div>
+            </div>
           </div>
           <div class="mb-2">
             <label class="form-label small mb-1" for="age">Age</label>
@@ -175,6 +179,64 @@ const NA = "N/A";
 let products = [];
 const $ = (id) => document.getElementById(id);
 
+/* ---------- brand multi-select (a product matches any ticked brand) ---------- */
+const selectedBrands = () => [...document.querySelectorAll("#brand-menu input:checked")].map((i) => i.value);
+function updateBrandLabel() {
+  const b = selectedBrands();
+  $("brand-button").textContent = b.length === 0 ? "All brands" : b.length <= 2 ? b.join(", ") : `${b.length} brands`;
+}
+
+$("brand-menu").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-brands]");
+  if (!btn) return;
+  document.querySelectorAll("#brand-menu input").forEach((i) => { i.checked = btn.dataset.brands === "all"; });
+  updateBrandLabel();
+  render();
+});
+
+function clearFilters() {
+  for (const id of ["category", "age"]) $(id).value = "";
+  $("sort").value = DEFAULT_SORT;
+  for (const id of ["vegetarian", "vegan", "mayContain"]) $(id).checked = false;
+  document.querySelectorAll("#allergens input, #brand-menu input").forEach((i) => { i.checked = false; });
+  updateBrandLabel();
+  render();
+}
+$("clear-filters").addEventListener("click", clearFilters);
+
+/* ---------- filters in the URL (so a refresh or shared link restores them) ---------- */
+const DEFAULT_SORT = "sugar";
+const viewName = () => document.querySelector("#view-tabs .active").dataset.view;
+
+function writeParams() {
+  const q = new URLSearchParams();
+  for (const id of ["category", "age"]) if ($(id).value) q.set(id, $(id).value);
+  for (const b of selectedBrands()) q.append("brand", b);
+  if ($("sort").value !== DEFAULT_SORT) q.set("sort", $("sort").value);
+  if ($("vegetarian").checked) q.set("vegetarian", "1");
+  if ($("vegan").checked) q.set("vegan", "1");
+  if ($("mayContain").checked) q.set("maycontain", "1");
+  const excluded = [...document.querySelectorAll("#allergens input:checked")].map((i) => i.value);
+  if (excluded.length) q.set("exclude", excluded.join(","));
+  if (viewName() !== "cards") q.set("view", viewName());
+  const qs = q.toString();
+  history.replaceState(null, "", location.pathname + (qs ? "?" + qs : ""));
+}
+
+function readParams() {
+  const q = new URLSearchParams(location.search);
+  for (const id of ["category", "age", "sort"]) if (q.has(id)) $(id).value = q.get(id);
+  const brands = q.getAll("brand");
+  document.querySelectorAll("#brand-menu input").forEach((i) => { i.checked = brands.includes(i.value); });
+  updateBrandLabel();
+  $("vegetarian").checked = q.has("vegetarian");
+  $("vegan").checked = q.has("vegan");
+  $("mayContain").checked = q.has("maycontain");
+  const excluded = (q.get("exclude") || "").split(",");
+  document.querySelectorAll("#allergens input").forEach((i) => { i.checked = excluded.includes(i.value); });
+  if (q.get("view") === "table") document.querySelector('#view-tabs [data-view="table"]').click();
+}
+
 /* ---------- sidebar ---------- */
 function setSidebar(open) {
   $("sidebar").classList.toggle("d-lg-none", !open);
@@ -219,13 +281,13 @@ function scoreTable(p) {
 
 /* ---------- filters ---------- */
 function filtered() {
-  const brand = $("brand").value;
+  const brands = selectedBrands();
   const age = $("age").value;
   const category = $("category").value;
   const withMay = $("mayContain").checked;
   const excluded = [...document.querySelectorAll("#allergens input:checked")].map((i) => i.value);
   const list = products.filter((p) =>
-    (!brand || p.brand === brand) &&
+    (!brands.length || brands.includes(p.brand)) &&
     (!category || p.category === category) &&
     (!age || ageValue(p) <= ageValue({ age })) &&
     (!$("vegetarian").checked || p.vegetarian === true || p.vegan === true) &&
@@ -311,18 +373,19 @@ function renderTable(list) {
       ${Object.keys(SCORES).map((k) => cell(p, k)).join("")}
     </tr>`).join("")}`).join("");
   $("table").innerHTML = list.length
-    ? `<div class="mb-2"><button class="btn btn-sm btn-outline-secondary" data-collapse="all">Collapse all</button>
-       <button class="btn btn-sm btn-outline-secondary" data-collapse="none">Expand all</button></div>
+    ? `<div class="mb-2"><button class="btn btn-sm btn-neutral" data-collapse="all">Collapse all</button>
+       <button class="btn btn-sm btn-neutral" data-collapse="none">Expand all</button></div>
        <table class="table table-sm table-hover align-middle">${head}<tbody>${body}</tbody></table>
        <p class="small text-body-secondary">Stars show the score within the category, and values are per 100g.</p>`
     : '<p class="text-body-secondary">No products match these filters.</p>';
 }
 
 function render() {
+  writeParams();
   const list = filtered();
   $("count").textContent = `${list.length} of ${products.length} products`;
   renderSummary(list);
-  const tableView = document.querySelector("#view-tabs .active").dataset.view === "table";
+  const tableView = viewName() === "table";
   $("products").classList.toggle("d-none", tableView);
   $("table").classList.toggle("d-none", !tableView);
   if (tableView) return renderTable(list);
@@ -406,21 +469,30 @@ function setupControls() {
   const ages = [...new Set(products.map((p) => p.age).filter(Boolean))].sort((a, b) => ageValue({ age: a }) - ageValue({ age: b }));
   $("age").insertAdjacentHTML("beforeend", ages.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join(""));
   const brands = [...new Set(products.map((p) => p.brand).filter(Boolean))].sort();
-  $("brand").insertAdjacentHTML("beforeend", brands.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join(""));
+  $("brand-menu").innerHTML = `
+    <div class="d-flex justify-content-between small mb-1">
+      <button type="button" class="btn btn-link btn-sm p-0" data-brands="all">Select all</button>
+      <button type="button" class="btn btn-link btn-sm p-0" data-brands="none">Unselect all</button>
+    </div>` + brands.map((b) => `
+    <div class="form-check mb-0">
+      <input class="form-check-input" type="checkbox" id="br-${esc(b)}" value="${esc(b)}">
+      <label class="form-check-label d-block" for="br-${esc(b)}">${esc(b)}</label>
+    </div>`).join("");
   const categories = [...new Set(products.map((p) => p.category).filter(Boolean))].sort();
   $("category").insertAdjacentHTML("beforeend", categories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join(""));
   $("sort").innerHTML =
     '<option value="name">Name</option><option value="age">Youngest age first</option>' +
     Object.entries(SCORES).map(([k, l]) => `<option value="${k}">${l} score (best first)</option>`).join("");
-  $("sort").value = "sugar";
+  $("sort").value = DEFAULT_SORT;
   const allergens = [...new Set(products.flatMap((p) => [...(p.allergens || []), ...(p.may_contain || [])]))].sort();
   $("allergens").innerHTML = allergens.map((a) => `
     <div class="form-check mb-0">
       <input class="form-check-input" type="checkbox" id="al-${esc(a)}" value="${esc(a)}">
       <label class="form-check-label" for="al-${esc(a)}">${esc(titleCase(a))}</label>
     </div>`).join("") || `<span class="text-body-secondary">${NA}</span>`;
-  document.querySelectorAll("#brand,#category,#age,#sort,#vegetarian,#vegan,#mayContain,#allergens input").forEach((el) =>
-    el.addEventListener("change", render));
+  document.querySelectorAll("#brand-menu input,#category,#age,#sort,#vegetarian,#vegan,#mayContain,#allergens input").forEach((el) =>
+    el.addEventListener("change", () => { updateBrandLabel(); render(); }));
+  readParams();
 }
 
 fetch("products.json")
