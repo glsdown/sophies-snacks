@@ -7,7 +7,7 @@ This repository holds code for an application to provide analysis of different b
 - [x] Organix (https://www.organix.com/our-foods)
 - [x] Kiddylicious (https://www.kiddylicious.com/gb/get-know-our-yummy-range)
 - [x] Ella's Kitchen (https://www.ellaskitchen.co.uk/shop/all-products)
-- [ ] The Collective (https://www.thecollectivedairy.com/introducin-our-yogs)
+- [x] The Collective (https://www.thecollectivedairy.com/introducin-our-yogs) — Pudstars are hand-entered in `manual.json`
 - [ ] Little Freddie (https://littlefreddie.com/products)
 - [ ] Little Yeos (https://www.yeovalley.co.uk/our-food/little-yeos)
 - [ ] Mamia (https://www.aldi.co.uk/products/baby-toddler/baby-snacks-finger-food/k/1588161416978057002)
@@ -35,7 +35,9 @@ baby-food-app/
 │   ├── base.py             # abstract base class + NormalisedProduct shape
 │   ├── helpers.py          # shared parsing helpers
 │   ├── organix.py          # one file per brand
-│   └── kiddylicious.py
+│   ├── kiddylicious.py
+│   ├── ellas_kitchen.py
+│   └── the_collective.py   # Wix site: needs Playwright (uses the installed Chrome)
 ├── data/                   # generated (git-ignored apart from manual.json)
 │   ├── raw/                # raw scraper output (never edited)
 │   │   └── organix.json    # one file per brand
@@ -246,6 +248,10 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
   - Organix products with only a per-100g column are given a serving size of 100g.
   - Where an Organix product says allergens are "highlighted in CAPITAL letters", the capitalised ingredient words are used as its allergens.
   - Where an Ella's Kitchen product is in several product ranges, the first in the site's filter order is used as its category (a stop-gap until categories are consolidated).
+  - Where a The Collective popup is opened from several range pages, one product is kept: the tile whose label is part of the popup's title, otherwise the first range. Every range that listed it is kept in the raw data (`also_listed`).
+  - The Collective multipacks list an ingredient list per flavour; all lists are kept in order, each starting with its flavour label (`Strawberry: Live yoghurt…`).
+  - The Collective only gives per 100g, so `per_serving` is left empty, and a multipack (`6 X 42g`) has no serving size.
+- **Manual products.** The Collective's Pudstars buttons open the Super Spoonies popups, so there is no Pudstars data to scrape. They are entered by hand in `manual.json` from the Tesco product pages.
 - **Finish each step before starting the next.** Don't jump ahead.
 - **Each file does one thing.** Scrapers scrape. The scorer scores.
 - **Raw output is never edited.** `data/raw/` is an audit trail. Re-run scrapers to update it.
@@ -254,6 +260,7 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
 ## Improvements
 
 - Add date of scrape to webpage
+- Add de-duplication step (e.g. multipacks vs individual items)
 - Easier to compare products e.g. tabulated
 - Consolidation of categories
 - Scoring per category

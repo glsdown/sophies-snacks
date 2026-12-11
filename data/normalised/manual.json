@@ -1,1 +1,127 @@
-[]
+[
+  {
+    "id": "manual-the-collective-pudstars-strawberries-cream-banana-custard",
+    "brand": "The Collective",
+    "name": "Pudstars Strawberries & Cream / Banana & Custard",
+    "serving_size_g": "85",
+    "age": null,
+    "url": "https://www.thecollectivedairy.com/pudstars",
+    "description": "2 Strawberry and Cream Yoghurts and 2 Banana and Custard Flavour Yoghurts. Out-of-this-world puddings! Creamy whole milk yoghurt- 2 pots of Strawberries & Cream and 2 pots of Banana & Custard. All the flavour of their favourite desserts in a smooth yoghurt with no bits and nothing artificial. Plus, they’re a source of calcium and protein, and high in vitamin D too!",
+    "image_url": "https://static.wixstatic.com/media/dd0897_920fbd8d9d8847c6b5554bd0f238b4a7~mv2.png/v1/fill/w_374,h_362,al_c,lg_1,q_85,enc_avif,quality_auto/Pud1.png",
+    "category": "pudstars",
+    "ingredients": [
+      "Strawberry and Cream Yoghurt: Live Yoghurt** (Milk) (80%)",
+      "Strawberry Puree (7%)",
+      "Water",
+      "Sugar",
+      "Double Cream (Milk) (3%)",
+      "Cornflour",
+      "Natural Flavourings",
+      "Concentrated Lemon Juice",
+      "Vitamin D3",
+      "Banana and Custard Flavour Yoghurt: Live Yoghurt** (Milk) (80%)",
+      "Water",
+      "Banana Puree (7%)",
+      "Sweetened Condensed Skimmed Milk",
+      "Sugar",
+      "Cornflour",
+      "Concentrated Lemon Juice",
+      "Natural Flavourings",
+      "Vitamin D3"
+    ],
+    "allergens": [
+      "Milk"
+    ],
+    "may_contain": [],
+    "warnings": [
+      "**Contains cultures: Bifidobacterium, L. Cremoris, S. Thermophilus",
+      "Contains pasteurised cow's Milk.",
+      "For allergens, see ingredients in bold."
+    ],
+    "vegetarian": true,
+    "vegan": "unknown",
+    "per_serving": {
+      "kcal": 85,
+      "protein": 3.2,
+      "carbohydrates": 7.9,
+      "sugar": 7.3,
+      "fat": 4.3,
+      "saturates": 2.8,
+      "fibre": null,
+      "salt": 0.08
+    },
+    "per_100g": {
+      "kcal": 100,
+      "protein": 3.8,
+      "carbohydrates": 9.3,
+      "sugar": 8.6,
+      "fat": 5.1,
+      "saturates": 3.4,
+      "fibre": null,
+      "salt": 0.1
+    }
+  },
+  {
+    "id": "manual-the-collective-pudstars-apple-crumble-vanilla-custard",
+    "brand": "The Collective",
+    "name": "Pudstars Apple Crumble / Vanilla Custard",
+    "serving_size_g": "85",
+    "age": null,
+    "url": "https://www.thecollectivedairy.com/pudstars",
+    "description": "2 Apple Crumble Flavour Yoghurt and 2 Vanilla Custard Flavour Yoghurt. Out-of-this-world puddings! Creamy whole milk yoghurt- 2 pots of Apple Crumble and 2 pots of Vanilla Custard. All the flavour of their favourite desserts in a smooth yoghurt with no bits and nothing artificial. Plus, they’re a source of calcium and protein, and high in vitamin D too!",
+    "image_url": "https://static.wixstatic.com/media/dd0897_2645953d7d1d4c549f6a3913c227b134~mv2.png/v1/fill/w_374,h_362,al_c,lg_1,q_85,enc_avif,quality_auto/Pud2.png",
+    "category": "pudstars",
+    "ingredients": [
+      "Apple Crumble Flavour Yoghurt: Live Yoghurt** (Milk) (80%)",
+      "Apple Puree (8%)",
+      "Water",
+      "Dark Brown Soft Sugar",
+      "Sugar",
+      "Salted Butter (Milk)",
+      "Cornflour",
+      "Natural Flavourings",
+      "Concentrated Lemon Juice",
+      "Ground Cinnamon",
+      "Vitamin D3",
+      "Vanilla Custard Flavour Yoghurt: Live Yoghurt** (Milk) (80%)",
+      "Water",
+      "Sweetened Condensed Skimmed Milk",
+      "Sugar",
+      "Cornflour",
+      "Natural Flavourings",
+      "Concentrated Lemon Juice",
+      "Vitamin D3"
+    ],
+    "allergens": [
+      "Milk"
+    ],
+    "may_contain": [],
+    "warnings": [
+      "**Contains cultures: Bifidobacterium, L. Cremoris, S. Thermophilus",
+      "Contains pasteurised cow's Milk.",
+      "For allergens, see ingredients in bold."
+    ],
+    "vegetarian": true,
+    "vegan": "unknown",
+    "per_serving": {
+      "kcal": 84,
+      "protein": 3.2,
+      "carbohydrates": 7.5,
+      "sugar": 7.3,
+      "fat": 4.0,
+      "saturates": 2.7,
+      "fibre": null,
+      "salt": 0.09
+    },
+    "per_100g": {
+      "kcal": 99,
+      "protein": 3.8,
+      "carbohydrates": 9.4,
+      "sugar": 8.6,
+      "fat": 4.8,
+      "saturates": 3.2,
+      "fibre": null,
+      "salt": 0.11
+    }
+  }
+]
