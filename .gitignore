@@ -1,11 +1,10 @@
 __pycache__
 
 # Ignore data files (except manual product list)
-data/*
-data/raw/*
-data/normalised/*
-!data/normalised/
+# data/*
+data/**/*.json
 !data/normalised/manual.json
+
 # Terraform
 terraform/.terraform/
 terraform/*.tfstate
