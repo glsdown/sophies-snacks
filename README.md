@@ -183,7 +183,7 @@ A consolidation pipeline is added to `orchestrator.py` which runs to combine all
 
 ### Phase 5 — Scorer
 
-Reads `data/all_products.json` and computes a simple comparative score per category. Scoring is transparent: products are ranked by their per-100g value and assigned a 1–5 score (5 is best) based on their percentile within the dataset. Sugar, salt and saturates score lower-is-better; fibre scores higher-is-better. Products with the same value get the same score.
+Reads `data/all_products.json` and computes a simple comparative score per category. Scoring is transparent: products are ranked by their per-100g value and assigned a 1–10 score (10 is best, shown as half stars) based on their percentile within the dataset. Sugar, salt and saturates score lower-is-better; fibre scores higher-is-better. Products with the same value get the same score.
 
 ```json
 "scores": {
@@ -266,7 +266,7 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
 - **Scrape date.** `BaseScraper.process()` stamps every normalised product with `scraped_at` (ISO date of the run). The site shows it on the card and in the details modal. Manual products carry a hand-entered `scraped_at` (the day they were typed in), shown as "Entered".
 - **Calculated nutrition.** When a product has a serving size and only one of `per_100g` / `per_serving` has values, the other is calculated (`per_serving = per_100g × size / 100`, rounded to 2 dp) and `nutrition_calculated` records which side. A side with any value is never overwritten. The site marks calculated columns.
 - **Categories.** `category` is a common category so brands can be compared (Yoghurts, Pouches, Meals, Breakfast and cereals, Puddings, Finger foods and snacks, Bars and biscuits); the brand's own range name is kept in `range`. `consolidate_category()` in `helpers.py` maps by brand and range, then by keywords in the product name, else null. Mappings are tables in `helpers.py`. Manual products set both by hand (Pudstars: Puddings).
-- **Category scores.** `scorer.py` adds `category_scores` (same 1-5 scoring, among products in the same category) beside the overall `scores`. The site shows both on each card, and uses the category scores for sorting when a category is selected.
+- **Category scores.** `scorer.py` adds `category_scores` (same 1-10 scoring, among products in the same category) beside the overall `scores`. The site shows both on each card, and uses the category scores for sorting when a category is selected.
 - **Manual products.** The Collective's Pudstars buttons open the Super Spoonies popups, so there is no Pudstars data to scrape. They are entered by hand in `manual.json` from the Tesco product pages.
   - Piccolo marks allergens by underlining whole ingredient phrases. Each is stored as the allergen names it states ('Organic Whole Milk Yoghurt (50%)' -> `milk`; 'gluten free' does not state gluten). A phrase that states none ('Organic Bananas (35%)') is dropped. Cheese, cheddar and parmigiano state `milk`, and Piccolo's 'peanuts nuts' means `peanuts` and `nuts`.
   - A Piccolo product with no age tag but an age in its name ('... (3yrs+)') uses that age.

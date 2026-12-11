@@ -16,7 +16,7 @@ MIN_PRODUCTS = 3
 
 def score_field(values: list[float | None], better: str) -> list[int | None]:
     """
-    Score each value 1-5 (5 = best) by its percentile among the non-null values.
+    Score each value 1-10 (10 = best; the site shows it as half stars) by its percentile among the non-null values.
     Ties share a score, based on the middle of the tied group.
     Returns all None when fewer than MIN_PRODUCTS values are present.
     """
@@ -37,7 +37,7 @@ def score_field(values: list[float | None], better: str) -> list[int | None]:
         tied = sum(1 for o in present if o == v)
         # Share of products doing better than this one (0 = best, <1 = worst)
         percentile = (better_count + tied / 2) / n
-        scores.append(5 - int(percentile * 5))
+        scores.append(10 - int(percentile * 10))
     return scores
 
 

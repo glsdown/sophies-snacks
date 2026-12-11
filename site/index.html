@@ -10,6 +10,12 @@
   <style>
     /* White text on the orange/yellow score badges is hard to read in both themes */
     .badge.text-bg-warning { color: #212529 !important; }
+    /* Star rating: score is 1-10, so each star is worth 2 and a half star is 1 */
+    .stars { display: inline-block; font-size: 1.1rem; letter-spacing: 1px; line-height: 1; white-space: nowrap;
+      background: linear-gradient(90deg, var(--c) var(--fill), var(--bs-gray-400) var(--fill));
+      -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .stars::before { content: "★★★★★"; }
+    .score-table td, .score-table th { padding: .1rem .35rem; vertical-align: middle; font-weight: normal; }
   </style>
 </head>
 <body>
@@ -109,7 +115,7 @@ const NUTRIENTS = [
   ["carbohydrates", "Carbohydrates", "g"], ["sugar", "of which sugars", "g"],
   ["fibre", "Fibre", "g"], ["protein", "Protein", "g"], ["salt", "Salt", "g"],
 ];
-const SCORE_CLASS = { 5: "success", 4: "info", 3: "warning", 2: "warning", 1: "danger" };
+const scoreColour = (s) => (s >= 8 ? "var(--bs-success)" : s >= 6 ? "var(--bs-info)" : s >= 4 ? "var(--bs-warning)" : "var(--bs-danger)");
 const NA = "not available";
 
 let products = [];
@@ -130,12 +136,17 @@ const num = (v, unit) => (v === null || v === undefined ? NA : `${v}${unit === "
 const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ageValue = (p) => { const m = /^(\d+)\+ (Months|Years)/.exec(p.age || ""); return m ? Number(m[1]) * (m[2] === "Years" ? 12 : 1) : Infinity; };
 
-function scoreBadge(label, score, value, catScore, category) {
-  const shown = value === null || value === undefined ? NA : `${value}g per 100g`;
-  if (score === null || score === undefined)
-    return `<span class="badge text-bg-secondary" title="Insufficient data to score">${label}: ${shown} (not scored)</span>`;
-  const inCat = catScore == null ? "" : ` (${esc(category)} ${catScore}/5)`;
-  return `<span class="badge text-bg-${SCORE_CLASS[score]}">${label} ${score}/5${inCat} · ${shown}</span>`;
+function stars(score) {
+  if (score === null || score === undefined) return '<span class="text-body-secondary" title="Insufficient data to score">–</span>';
+  return `<span class="stars" role="img" aria-label="${score / 2} out of 5 stars" title="${score / 2} / 5" style="--fill:${score * 10}%;--c:${scoreColour(score)}"></span>`;
+}
+
+function scoreTable(p) {
+  const rows = Object.entries(SCORES).map(([k, label]) => {
+    const v = p.per_100g?.[k];
+    return `<tr><td>${label}</td><td>${stars(p.scores?.[k])}</td>${p.category ? `<td>${stars(p.category_scores?.[k])}</td>` : ""}<td class="text-body-secondary small">${v == null ? NA : v + "g"}</td></tr>`;
+  }).join("");
+  return `<table class="score-table small"><thead><tr><th></th><th class="text-body-secondary">Overall</th>${p.category ? `<th class="text-body-secondary">${esc(p.category)}</th>` : ""}<th class="text-body-secondary">per 100g</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 /* ---------- filters ---------- */
@@ -148,7 +159,7 @@ function filtered() {
   const list = products.filter((p) =>
     (!q || `${p.name} ${p.brand} ${(p.ingredients || []).join(" ")}`.toLowerCase().includes(q)) &&
     (!category || p.category === category) &&
-    (!age || p.age === age) &&
+    (!age || ageValue(p) <= ageValue({ age })) &&
     (!$("vegetarian").checked || p.vegetarian === true || p.vegan === true) &&
     (!$("vegan").checked || p.vegan === true) &&
     !excluded.some((a) => (p.allergens || []).includes(a) || (withMay && (p.may_contain || []).includes(a)))
@@ -180,9 +191,7 @@ function render() {
         <div class="card-body d-flex flex-column">
           <h5 class="card-title mb-1">${esc(p.name)}</h5>
           <p class="text-body-secondary small mb-2">${esc(p.brand)} · ${p.age ? esc(p.age) : "age " + NA} · ${p.category ? esc(p.category) : "category " + NA}</p>
-          <div class="d-flex flex-wrap gap-1 mb-3">
-            ${Object.entries(SCORES).map(([k, label]) => scoreBadge(label, p.scores?.[k], p.per_100g?.[k], p.category_scores?.[k], p.category)).join("")}
-          </div>
+          <div class="mb-3">${scoreTable(p)}</div>
           <div class="small mb-3">
             ${p.vegan === true ? '<span class="badge text-bg-light border">Vegan</span>' : ""}
             ${p.vegetarian === true ? '<span class="badge text-bg-light border">Vegetarian</span>' : ""}
@@ -247,7 +256,9 @@ function setupControls() {
 
 fetch("products.json")
   .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-  .then((data) => { products = data; setupControls(); render(); })
+  .then((data) => {
+    // 1+ years is the same as 12+ months
+    products = data.map((p) => (p.age === "1+ Years" ? { ...p, age: "12+ Months" } : p)); setupControls(); render(); })
   .catch((e) => {
     $("error").classList.remove("d-none");
     $("error").textContent = `Could not load products.json (${e.message}). If you opened this file directly, serve the folder instead: python3 -m http.server --directory site`;
