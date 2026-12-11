@@ -8,6 +8,7 @@ from tqdm import tqdm
 
 # Local imports
 import scrapers
+from dedupe import dedupe_products
 from scorer import add_scores
 
 # Set logging
@@ -82,6 +83,7 @@ def combine_normalised_products():
 def main() -> None:
     scrape_products()
     combine_normalised_products()
+    dedupe_products()
     add_scores()
 
 

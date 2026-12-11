@@ -53,7 +53,8 @@ baby-food-app/
 │   │   └── manual.json     # hand-entered products
 │   ├── errors/             # products that could not be normalised, with the reason
 │   └── all_products.json   # merged output (generated)
-├── orchestrator.py         # runs all scrapers + combines and scores
+├── orchestrator.py         # runs all scrapers + combines, de-duplicates and scores
+├── dedupe.py               # merges duplicate products in all_products.json
 ├── scorer.py               # computes per-category scores
 ├── site/
 │   ├── index.html          # static site
@@ -164,6 +165,7 @@ SCRAPERS = [OrganixScraper(), KiddyliciousScraper(), ...]  # one entry per brand
 def main():
     scrape_products()               # each scraper: scrape → raw → normalise
     combine_normalised_products()   # data/normalised/*.json → data/all_products.json
+    dedupe_products()               # removes duplicates from data/all_products.json
     add_scores()                    # data/all_products.json → site/products.json
 ```
 
@@ -268,6 +270,7 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
 - **Categories.** `category` is a common category so brands can be compared (Yoghurts, Pouches, Meals, Breakfast and cereals, Puddings, Finger foods and snacks, Bars and biscuits); the brand's own range name is kept in `range`. `consolidate_category()` in `helpers.py` maps by brand and range, then by keywords in the product name, else null. Mappings are tables in `helpers.py`. Manual products set both by hand (Pudstars: Puddings).
 - **Normalisation applied to every product** (`BaseScraper.normalise_products`): whitespace in names, descriptions and ingredient lists is tidied; `1+ Years` becomes `12+ Months`; `serving_size_g` is a number; and where a brand states fibre for some products, one without it is given 0 (a brand that never states fibre stays null, unless its scraper sets `fibre_is_zero_if_missing`, as for the all-yoghurt Little Yeos and The Collective, where a missing fibre figure means 0, also set by hand on the Pudstars).
 - **Assumed values (deliberate exceptions).** Two products whose pages state no age have it set by the owner in `AGE_OVERRIDES` (Heinz Macaroni & Cheese tray: 12+ Months; Piccolo Strawberry Fruit Crisplets: 18+ Months). The Collective and Little Yeos state no age, so every product is `4+ Months`. The Collective's names are title-cased (the site has them in lower case). Little Yeos has no descriptions, so each is written from a template (`DESCRIPTION_TEMPLATE` in `little_yeos.py`). Calculated nutrition is rounded like a label: kcal whole, salt 2 dp, other grams 1 dp.
+- **De-duplication.** `dedupe.py` runs between combining and scoring. Products from the same brand with the same name (ignoring "Multipack", "Clearance", "4x15g" and similar) and identical per-100g nutrition are merged: the single item is kept over a pack, then the most complete, then the first, and the others' URLs go in `also_listed`. Same recipe under different names is not merged but listed for review, unless confirmed distinct in `KNOWN_DISTINCT` (Little Yeos Greek-style Mini Pots and Greek Style Pouch). Everything removed or to review is written to `data/dedupe_report.json`.
 - **Category scores.** `scorer.py` adds `category_scores` (same 1-10 scoring, among products in the same category) beside the overall `scores`. The site shows both on each card, and uses the category scores for sorting when a category is selected.
 - **Manual products.** The Collective's Pudstars buttons open the Super Spoonies popups, so there is no Pudstars data to scrape. They are entered by hand in `manual.json` from the Tesco product pages.
   - Piccolo marks allergens by underlining whole ingredient phrases. Each is stored as the allergen names it states ('Organic Whole Milk Yoghurt (50%)' -> `milk`; 'gluten free' does not state gluten). A phrase that states none ('Organic Bananas (35%)') is dropped. Cheese, cheddar and parmigiano state `milk`, and Piccolo's 'peanuts nuts' means `peanuts` and `nuts`.
@@ -277,7 +280,3 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
 - **Each file does one thing.** Scrapers scrape. The scorer scores.
 - **Raw output is never edited.** `data/raw/` is an audit trail. Re-run scrapers to update it.
 - **Add brands incrementally.** One scraper at a time, proven working before adding the next.
-
-## Improvements
-
-- Add de-duplication step (e.g. multipacks vs individual items)
