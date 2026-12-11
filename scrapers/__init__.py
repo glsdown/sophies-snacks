@@ -4,6 +4,7 @@ from scrapers.kiddylicious import KiddyliciousScraper
 from scrapers.little_freddie import LittleFreddieScraper
 from scrapers.little_yeos import LittleYeosScraper
 from scrapers.organix import OrganixScraper
+from scrapers.piccolo import PiccoloScraper
 from scrapers.the_collective import TheCollectiveScraper
 
 __all__ = [
@@ -13,6 +14,7 @@ __all__ = [
     LittleFreddieScraper,
     LittleYeosScraper,
     OrganixScraper,
+    PiccoloScraper,
     TheCollectiveScraper,
     # Normalised product
     NormalisedProduct,

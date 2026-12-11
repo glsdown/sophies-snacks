@@ -9,12 +9,12 @@ This repository holds code for an application to provide analysis of different b
 - [x] Ella's Kitchen (https://www.ellaskitchen.co.uk/shop/all-products)
 - [x] The Collective (https://www.thecollectivedairy.com/introducin-our-yogs) — Pudstars are hand-entered in `manual.json`
 - [x] Little Freddie (https://littlefreddie.com/products)
-- [ ] Little Yeos (https://www.yeovalley.co.uk/our-food/little-yeos)
+- [x] Little Yeos (https://www.yeovalley.co.uk/our-food/little-yeos)
 - [ ] Mamia (https://www.aldi.co.uk/products/baby-toddler/baby-snacks-finger-food/k/1588161416978057002)
-- [ ] Piccolo (https://www.mylittlepiccolo.com/product-category/babies/)
+- [x] Piccolo (https://www.mylittlepiccolo.com/product-category/babies/, plus Kids)
 - [ ] Heinz (https://heinztohome.co.uk/c/heinz-baby/baby-build-a-box/)
 - [ ] Sainsburys Little Ones (https://www.sainsburys.co.uk/groceries/browse/baby-and-toddler/baby-and-toddler-meals/c:1018695/brand:little%20ones,sainsbury%27s)
-- [ ] Hipp Organic (https://www.hipp.co.uk/shop/baby-foods)
+- [ ] Hipp Organic (https://www.hipp.co.uk/shop/baby-foods) — skipped for now: the site is behind a Vercel security checkpoint (429)
 - [ ] Tesco Fred and Flo (https://www.tesco.com/shop/en-GB/browse/baby-and-toddler/baby-and-toddler-food/all?sortBy=relevance&facetsArgs=brands%3ATESCO%7C%7Cbrands%3AFRED+%26+FLO&count=24)
 
 ## Build Plan
@@ -37,6 +37,9 @@ baby-food-app/
 │   ├── organix.py          # one file per brand
 │   ├── kiddylicious.py
 │   ├── ellas_kitchen.py
+│   ├── piccolo.py
+│   ├── little_freddie.py
+│   ├── little_yeos.py      # one request: the range page embeds all product data
 │   └── the_collective.py   # Wix site: needs Playwright (uses the installed Chrome)
 ├── data/                   # generated (git-ignored apart from manual.json)
 │   ├── raw/                # raw scraper output (never edited)
@@ -152,7 +155,7 @@ Simple and explicit — no discovery magic. To add a brand: write the scraper, a
 
 ```python
 # orchestrator.py (abridged)
-SCRAPERS = [OrganixScraper(), KiddyliciousScraper()]
+SCRAPERS = [OrganixScraper(), KiddyliciousScraper(), ...]  # one entry per brand
 
 def main():
     scrape_products()               # each scraper: scrape → raw → normalise
@@ -245,13 +248,20 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
 - **Never infer.** If data isn't explicitly present on the page, the field is `null`. The deliberate exceptions are:
   - Anything vegan is also marked vegetarian.
   - A nutrient shown as `<0.5` is stored as `0.5` (the stated bound).
-  - Organix products with only a per-100g column are given a serving size of 100g.
+  - Organix and Piccolo products with only a per-100g column are given a serving size of 100g.
   - Where an Organix product says allergens are "highlighted in CAPITAL letters", the capitalised ingredient words are used as its allergens.
   - Where an Ella's Kitchen product is in several product ranges, the first in the site's filter order is used as its category (a stop-gap until categories are consolidated).
+  - Ella's Kitchen multipacks ('4 x 80g') have the single-unit weight as serving size, as the table's second column is per pot, bag or stick. A "Per Pack"-only table is used only when the descriptor states 100g.
+  - Ella's Kitchen "I may contain…" lines in the ingredients give `may_contain` (they are not ingredients).
+  - Little Freddie only gives per 100g, so `per_serving` is left empty. Its serving size is the pack weight in the product image's filename (`..._130g_...`), null when the filename has none. Its age comes from the listing card's age tag, as product pages don't state it. The Weaning Bundle is skipped.
+  - Little Yeos has no product pages: the URL is the range page plus the sub-range anchor, and a product listed in two sub-ranges is kept once (first). Multi-flavour entries are one product with one nutrition table; each flavour's ingredients are kept, starting with its label (`PEACH: Organic yogurt…`). Serving size is the single-unit weight ('6 X 45g' → 45), null where sizes differ. Age and fibre are null, and only per 100g is given.
   - Where a The Collective popup is opened from several range pages, one product is kept: the tile whose label is part of the popup's title, otherwise the first range. Every range that listed it is kept in the raw data (`also_listed`).
   - The Collective multipacks list an ingredient list per flavour; all lists are kept in order, each starting with its flavour label (`Strawberry: Live yoghurt…`).
   - The Collective only gives per 100g, so `per_serving` is left empty, and a multipack (`6 X 42g`) has no serving size.
 - **Manual products.** The Collective's Pudstars buttons open the Super Spoonies popups, so there is no Pudstars data to scrape. They are entered by hand in `manual.json` from the Tesco product pages.
+  - Piccolo marks allergens by underlining whole ingredient phrases. Each is stored as the allergen names it states ('Organic Whole Milk Yoghurt (50%)' -> `milk`; 'gluten free' does not state gluten). A phrase that states none ('Organic Cheddar Cheese (2%)') is kept word for word.
+  - A Piccolo product with no age tag but an age in its name ('... (3yrs+)') uses that age.
+- **Piccolo scope.** Babies and Kids "Browse All" pages are scraped (the Finger Foods category page is empty in the raw HTML). Products named "Multipack" are skipped. Accessories, clothing, bundles and a per-100ml product have no per-100g nutrition table, so they land in `data/errors/`. Piccolo's `/age/`, `/allergen/` and `/food-type/` pages are disallowed by robots.txt and are not crawled.
 - **Finish each step before starting the next.** Don't jump ahead.
 - **Each file does one thing.** Scrapers scrape. The scorer scores.
 - **Raw output is never edited.** `data/raw/` is an audit trail. Re-run scrapers to update it.

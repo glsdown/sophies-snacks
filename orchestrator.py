@@ -19,8 +19,9 @@ SCRAPERS = [
     # scrapers.EllasKitchenScraper(),
     # scrapers.KiddyliciousScraper(),
     # scrapers.LittleFreddieScraper(),
-    scrapers.LittleYeosScraper(),
+    # scrapers.LittleYeosScraper(),
     # scrapers.OrganixScraper(),
+    scrapers.PiccoloScraper(),
     # scrapers.TheCollectiveScraper(),
 ]
 
