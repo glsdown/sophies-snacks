@@ -259,8 +259,10 @@ class TheCollectiveScraper(BaseScraper):
             "warnings": [
                 q
                 for q in ingredient_paragraphs
-                # "Our Suckies contain pasteurised cow's milk" only restates the allergen
-                if q not in lists and not re.match(r"^our .+ contain pasteurised", q, re.I)
+                # "Our Suckies contain pasteurised cow's milk" and the allergy advice
+                # ("For allergens see ingredients in bold") only restate the allergens
+                if q not in lists
+                and not re.match(r"^(our .+ contain pasteurised|allergy advice)", q, re.I)
             ],
             "vegetarian": "unknown",
             "vegan": "unknown",
