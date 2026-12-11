@@ -263,6 +263,8 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
   - Where a The Collective popup is opened from several range pages, one product is kept: the tile whose label is part of the popup's title, otherwise the first range. Every range that listed it is kept in the raw data (`also_listed`).
   - The Collective multipacks list an ingredient list per flavour; all lists are kept in order, each starting with its flavour label (`Strawberry: Live yoghurt…`).
   - The Collective only gives per 100g, so `per_serving` is left empty, and a multipack (`6 X 42g`) has no serving size.
+- **Scrape date.** `BaseScraper.process()` stamps every normalised product with `scraped_at` (ISO date of the run). The site shows it on the card and in the details modal. Manual products have none.
+- **Calculated nutrition.** When a product has a serving size and only one of `per_100g` / `per_serving` has values, the other is calculated (`per_serving = per_100g × size / 100`, rounded to 2 dp) and `nutrition_calculated` records which side. A side with any value is never overwritten. The site marks calculated columns.
 - **Manual products.** The Collective's Pudstars buttons open the Super Spoonies popups, so there is no Pudstars data to scrape. They are entered by hand in `manual.json` from the Tesco product pages.
   - Piccolo marks allergens by underlining whole ingredient phrases. Each is stored as the allergen names it states ('Organic Whole Milk Yoghurt (50%)' -> `milk`; 'gluten free' does not state gluten). A phrase that states none ('Organic Cheddar Cheese (2%)') is kept word for word.
   - A Piccolo product with no age tag but an age in its name ('... (3yrs+)') uses that age.
@@ -274,10 +276,8 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
 
 ## Improvements
 
-- Add date of scrape to webpage
-- Add de-duplication step (e.g. multipacks vs individual items)
-- Calculate the "per serving" or "per 100g" when the pack size and nutritional information is known
-- Easier to compare products e.g. tabulated
 - Consolidation of categories
+- Add de-duplication step (e.g. multipacks vs individual items)
 - Scoring per category
+- Easier to compare products e.g. tabulated
 - Improve formatting

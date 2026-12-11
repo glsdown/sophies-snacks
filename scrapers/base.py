@@ -2,12 +2,15 @@ import json
 import logging
 import re
 import textwrap
+from datetime import date
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Literal
 
 import msgspec
 from tqdm import tqdm
+
+from scrapers.helpers import parse_number
 
 logger = logging.getLogger()
 
@@ -46,6 +49,39 @@ class NormalisedProduct(msgspec.Struct):
     per_100g: NutritionalInformation = msgspec.field(
         default_factory=NutritionalInformation
     )
+    # Which side was calculated from the other and the serving size, if any
+    nutrition_calculated: Literal["per_serving", "per_100g"] | None = None
+    scraped_at: str | None = None
+
+
+def fill_missing_nutrition(product: NormalisedProduct) -> NormalisedProduct:
+    """
+    Where only one of per_100g / per_serving is given and the serving size is
+    known, calculate the other: per_serving = per_100g * size / 100.
+    A side that has any value is never overwritten.
+    """
+    size = parse_number(product.serving_size_g) if product.serving_size_g else None
+    if not size:
+        return product
+    has_100g = any(v is not None for v in msgspec.structs.astuple(product.per_100g))
+    has_serving = any(
+        v is not None for v in msgspec.structs.astuple(product.per_serving)
+    )
+    if has_100g == has_serving:
+        return product
+    if has_100g:
+        source, factor, target = product.per_100g, size / 100, "per_serving"
+    else:
+        source, factor, target = product.per_serving, 100 / size, "per_100g"
+    calculated = NutritionalInformation(
+        **{
+            k: None if v is None else round(v * factor, 2)
+            for k, v in msgspec.structs.asdict(source).items()
+        }
+    )
+    setattr(product, target, calculated)
+    product.nutrition_calculated = target
+    return product
 
 
 class BaseScraper(ABC):
@@ -95,6 +131,7 @@ class BaseScraper(ABC):
 
         # Scrape the products
         products = self.scrape()
+        scraped_at = date.today().isoformat()
 
         # Store the raw data
         self.save_raw_product_data(products)
@@ -108,6 +145,8 @@ class BaseScraper(ABC):
                 clean_product = self.normalise(product=product)
                 # Convert to the correct type
                 clean_product = msgspec.convert(clean_product, type=NormalisedProduct)
+                clean_product.scraped_at = scraped_at
+                fill_missing_nutrition(clean_product)
                 final_list.append(clean_product)
             except Exception as e:
                 # If an error is raised, log it and add to the error list
