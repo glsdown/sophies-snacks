@@ -15,17 +15,24 @@
       background: linear-gradient(90deg, var(--c) var(--fill), var(--bs-gray-400) var(--fill));
       -webkit-background-clip: text; background-clip: text; color: transparent; }
     .stars::before { content: "★★★★★"; }
+    /* Buttons readable in both themes (outline-primary is dark blue on dark in Darkly) */
+    .btn-neutral { color: var(--bs-body-color); background: transparent; border: 1px solid var(--bs-body-color); }
+    .btn-neutral:hover, .btn-neutral:focus-visible { color: var(--bs-body-color); background: rgba(128, 128, 128, .25); border-color: var(--bs-body-color); }
+    .btn-check:checked + .btn-neutral { color: #fff; background: var(--bs-primary); border-color: var(--bs-primary); }
+    .filters-aside { top: 1rem; }
+    .filters-panel { max-height: calc(100vh - 2rem); overflow-y: auto; }
+    .allergen-list { columns: 2; column-gap: 1rem; }
+    .allergen-list .form-check { break-inside: avoid; }
     .category-row { cursor: pointer; user-select: none; }
+    .score-table { width: 100%; }
+    .score-table .stars { font-size: .95rem; letter-spacing: 0; }
     .score-table td, .score-table th { padding: .1rem .35rem; vertical-align: middle; font-weight: normal; }
   </style>
 </head>
 <body>
-<nav class="navbar border-bottom mb-4 py-2">
+<nav class="navbar border-bottom py-2">
   <div class="container">
-    <span class="navbar-brand text-body mb-0 h1 d-flex align-items-center gap-3">
-      <img src="images/sophies-snacks-logo.png" alt="Sophie's Snacks" height="72" class="d-block">
-      <span>Sophie's Snacks</span>
-    </span>
+    <span class="navbar-brand text-body mb-0 h1">Sophie's Snacks</span>
     <div class="form-check form-switch mb-0">
       <input class="form-check-input" type="checkbox" role="switch" id="theme-switch">
       <label class="form-check-label" for="theme-switch">Dark theme</label>
@@ -33,72 +40,108 @@
   </div>
 </nav>
 
+<header class="container py-4">
+  <div class="row align-items-center g-4">
+    <div class="col-auto">
+      <img src="images/sophies-snacks-logo.png" alt="Sophie's Snacks" class="d-block mx-auto" style="height: 240px">
+    </div>
+    <div class="col">
+      <h2 class="h3">Compare baby and toddler snacks, side by side</h2>
+      <p class="mb-2">
+        We've gathered the nutrition and ingredients for snacks from popular baby food brands, so
+        you can see at a glance which ones are lower in sugar and salt, and higher in fibre.
+      </p>
+      <ul class="mb-2">
+        <li><strong>Stars show how a snack compares.</strong> Sugar, salt, saturated fat ("saturates") and fibre each get up to 5 stars, and more stars is better. A snack is scored against all the others here, and against others of the same type, such as yoghurts or pouches.</li>
+        <li><strong>Narrow it down</strong> using the filters: pick a type, a brand or your baby's age, or leave out anything they're allergic to.</li>
+        <li><strong>Switch to the table</strong> to compare a whole type of snack in one list.</li>
+      </ul>
+      <p class="small text-body-secondary mb-0">
+        Everything comes from the brands' own websites. Where a brand doesn't say, you'll see "N/A".
+        Always check the packaging before feeding, especially if your child has allergies.
+      </p>
+    </div>
+  </div>
+</header>
+
 <main class="container pb-5">
-  <p class="text-body-secondary">
-    Snacks compared on nutrition per 100g. Star ratings run up to 5, where 5 is best, and are
-    relative to the other products listed here, overall and within each category. Anything the manufacturer's page doesn't state is
-    shown as "N/A".
-  </p>
-
-  <div class="card card-body mb-4">
-    <div class="row g-3">
-      <div class="col-12 col-lg-5">
-        <label class="form-label" for="category">Category</label>
-        <select id="category" class="form-select"><option value="">All categories</option></select>
-      </div>
-      <div class="col-12 col-md-4 col-lg-3">
-        <label class="form-label" for="brand">Brand</label>
-        <select id="brand" class="form-select"><option value="">All brands</option></select>
-      </div>
-      <div class="col-6 col-md-4 col-lg-2">
-        <label class="form-label" for="age">Age</label>
-        <select id="age" class="form-select"><option value="">Any age</option></select>
-      </div>
-      <div class="col-6 col-md-4 col-lg-2">
-        <label class="form-label" for="sort">Sort by</label>
-        <select id="sort" class="form-select"></select>
-      </div>
-    </div>
-
-    <hr class="my-3">
-
-    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-      <span class="fw-semibold">Suitable for</span>
-      <div class="form-check mb-0">
-        <input class="form-check-input" type="checkbox" id="vegetarian">
-        <label class="form-check-label" for="vegetarian">Vegetarian</label>
-      </div>
-      <div class="form-check mb-0">
-        <input class="form-check-input" type="checkbox" id="vegan">
-        <label class="form-check-label" for="vegan">Vegan</label>
-      </div>
-    </div>
-
-    <div class="fw-semibold mb-2">Exclude products containing</div>
-    <div id="allergens" class="d-flex flex-wrap column-gap-3 row-gap-1 mb-2"></div>
-    <div class="form-check mb-3">
-      <input class="form-check-input" type="checkbox" id="mayContain">
-      <label class="form-check-label" for="mayContain">Also exclude products that <em>may contain</em> these</label>
-    </div>
-    <p class="small mb-0 ps-3 border-start border-4 border-warning" role="note">
-      Whilst every effort has been taken to retrieve allergens from the ingredients lists,
-      please verify them on the source product page before relying on this filter.
-    </p>
+  <div class="mb-4">
+    <button class="btn btn-neutral w-100 text-start d-flex justify-content-between" type="button" data-bs-toggle="collapse" data-bs-target="#summary" aria-expanded="false" aria-controls="summary">
+      <span>Average score by brand</span><span aria-hidden="true">▾</span>
+    </button>
+    <div id="summary" class="collapse mt-2"></div>
   </div>
+  <button class="btn btn-neutral d-lg-none w-100 mb-3" type="button" data-bs-toggle="collapse" data-bs-target="#filters" aria-expanded="false" aria-controls="filters">Show filters</button>
+  <div class="row g-4">
+    <aside id="sidebar" class="col-lg-3 align-self-start sticky-lg-top filters-aside">
+      <div class="collapse d-lg-block" id="filters">
+        <div class="card card-body filters-panel">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h5 mb-0">Filters</h2>
+            <button id="sidebar-hide" class="btn btn-neutral btn-sm d-none d-lg-inline-block" type="button" aria-controls="sidebar" aria-expanded="true">Hide filters</button>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small mb-1" for="category">Category</label>
+            <select id="category" class="form-select form-select-sm"><option value="">All categories</option></select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small mb-1" for="brand">Brand</label>
+            <select id="brand" class="form-select form-select-sm"><option value="">All brands</option></select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small mb-1" for="age">Age</label>
+            <select id="age" class="form-select form-select-sm"><option value="">Any age</option></select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small mb-1" for="sort">Sort by</label>
+            <select id="sort" class="form-select form-select-sm"></select>
+          </div>
 
-  <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
-    <p id="count" class="text-body-secondary mb-0"></p>
-    <div class="btn-group btn-group-sm" role="group" aria-label="View">
-      <input type="radio" class="btn-check" name="view" id="view-cards" value="cards" checked>
-      <label class="btn btn-outline-primary" for="view-cards">Cards</label>
-      <input type="radio" class="btn-check" name="view" id="view-table" value="table">
-      <label class="btn btn-outline-primary" for="view-table">Table by category</label>
+          <hr class="my-2">
+
+          <div class="fw-semibold small mb-1">Suitable for</div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="vegetarian">
+            <label class="form-check-label" for="vegetarian">Vegetarian</label>
+          </div>
+          <div class="form-check mb-1">
+            <input class="form-check-input" type="checkbox" id="vegan">
+            <label class="form-check-label" for="vegan">Vegan</label>
+          </div>
+
+          <hr class="my-2">
+
+          <div class="fw-semibold small mb-1">Leave out anything containing</div>
+          <div id="allergens" class="allergen-list mb-2"></div>
+          <div class="form-check small mb-2">
+            <input class="form-check-input" type="checkbox" id="mayContain">
+            <label class="form-check-label" for="mayContain">Also leave out products that <em>may contain</em> these</label>
+          </div>
+          <p class="small text-body-secondary mt-2 mb-0 ps-2 border-start border-4 border-warning" role="note">
+            Whilst every effort has been taken to retrieve allergens from the ingredients lists,
+            please verify them on the source product page before relying on this filter.
+          </p>
+        </div>
+      </div>
+    </aside>
+
+    <div id="results" class="col-lg-9">
+      <ul class="nav nav-tabs mb-3" id="view-tabs" role="tablist">
+        <li class="nav-item" role="presentation"><button class="nav-link active fw-semibold" type="button" role="tab" data-view="cards" aria-selected="true">Cards</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link fw-semibold" type="button" role="tab" data-view="table" aria-selected="false">Table by category</button></li>
+      </ul>
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+    <div class="d-flex align-items-center gap-3">
+      <button id="sidebar-show" class="btn btn-neutral btn-sm d-none" type="button" aria-controls="sidebar" aria-expanded="false">Show filters</button>
+      <p id="count" class="text-body-secondary mb-0"></p>
     </div>
   </div>
-  <div id="summary" class="mb-3"></div>
   <div id="error" class="alert alert-danger d-none"></div>
   <div id="products" class="row g-3"></div>
   <div id="table" class="table-responsive d-none"></div>
+
+    </div>
+  </div>
 </main>
 
 <div class="modal fade" id="detail" tabindex="-1" aria-hidden="true">
@@ -132,6 +175,20 @@ const NA = "N/A";
 let products = [];
 const $ = (id) => document.getElementById(id);
 
+/* ---------- sidebar ---------- */
+function setSidebar(open) {
+  $("sidebar").classList.toggle("d-lg-none", !open);
+  $("results").classList.toggle("col-lg-9", open);
+  $("results").classList.toggle("col-lg-12", !open);
+  // the "Show filters" button is only needed (and only on wide screens) while the sidebar is hidden
+  $("sidebar-show").classList.toggle("d-none", open);
+  $("sidebar-show").classList.toggle("d-lg-inline-block", !open);
+  localStorage.setItem("sidebar", open ? "open" : "closed");
+}
+$("sidebar-hide").addEventListener("click", () => setSidebar(false));
+$("sidebar-show").addEventListener("click", () => setSidebar(true));
+setSidebar(localStorage.getItem("sidebar") !== "closed");
+
 /* ---------- theme ---------- */
 function applyTheme(name) {
   $("theme-css").href = THEMES[name];
@@ -157,7 +214,7 @@ function scoreTable(p) {
     const v = p.per_100g?.[k];
     return `<tr><td>${label}</td><td>${stars(p.scores?.[k])}</td>${p.category ? `<td>${stars(p.category_scores?.[k])}</td>` : ""}<td class="text-body-secondary small">${v == null ? NA : v + "g"}</td></tr>`;
   }).join("");
-  return `<table class="score-table small"><thead><tr><th></th><th class="text-body-secondary">Overall</th>${p.category ? `<th class="text-body-secondary">${esc(p.category)}</th>` : ""}<th class="text-body-secondary">per 100g</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table class="score-table small"><thead><tr><th></th><th class="text-body-secondary">Overall</th>${p.category ? `<th class="text-body-secondary" title="Compared with other ${esc(p.category)}">In category</th>` : ""}<th class="text-body-secondary">/100g</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 /* ---------- filters ---------- */
@@ -221,9 +278,14 @@ function renderSummary(list) {
   $("summary").innerHTML = `<div class="card card-body py-2">
     <div class="fw-semibold mb-1">Average score by brand <span class="fw-normal text-body-secondary small">(${category ? "within " + esc(category) : "overall"}, for the products shown, sorted by the Sort by selection)</span></div>
     <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-      <thead><tr><th>Brand</th><th>Products</th>${Object.values(SCORES).map((l) => `<th>${l}</th>`).join("")}</tr></thead>
+      <thead><tr><th aria-sort="${sort === "name" ? "ascending" : "none"}"><button class="btn btn-link p-0 fw-bold text-decoration-none" data-sort="name" title="Sort brands by name">Brand ${sort === "name" ? "▲" : "⇅"}</button></th><th>Products</th>${Object.entries(SCORES).map(([k, l]) => `<th aria-sort="${sort === k ? "descending" : "none"}"><button class="btn btn-link p-0 fw-bold text-decoration-none" data-sort="${k}" title="Sort by average ${l.toLowerCase()} score, best first">${l} ${sort === k ? "▼" : "⇅"}</button></th>`).join("")}</tr></thead>
       <tbody>${rows}</tbody></table></div></div>`;
 }
+
+$("summary").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-sort]");
+  if (btn) { $("sort").value = btn.dataset.sort; render(); }
+});
 
 const collapsed = new Set(); // categories collapsed in the table view
 
@@ -260,22 +322,21 @@ function render() {
   const list = filtered();
   $("count").textContent = `${list.length} of ${products.length} products`;
   renderSummary(list);
-  const tableView = document.querySelector('input[name="view"]:checked').value === "table";
+  const tableView = document.querySelector("#view-tabs .active").dataset.view === "table";
   $("products").classList.toggle("d-none", tableView);
   $("table").classList.toggle("d-none", !tableView);
   if (tableView) return renderTable(list);
   $("products").innerHTML = list.map((p) => `
-    <div class="col-md-6 col-lg-4">
+    <div class="col-md-6 col-xxl-4">
       <div class="card h-100">
         <img src="${esc(p.image_url || PLACEHOLDER)}" alt="${esc(p.name)}" loading="lazy" class="card-img-top bg-white p-2" style="height: 220px; object-fit: contain" onerror="this.onerror=null;this.src=PLACEHOLDER">
         <div class="card-body d-flex flex-column">
           <h5 class="card-title mb-1">${esc(p.name)}</h5>
           <p class="text-body-secondary small mb-2">${esc(p.brand)} · ${p.age ? esc(p.age) : "age " + NA} · ${p.category ? esc(p.category) : "category " + NA}</p>
           <div class="mb-3">${scoreTable(p)}</div>
-          <div class="small mb-3">
-            ${p.vegan === true ? '<span class="badge text-bg-light border">Vegan</span>' : ""}
-            ${p.vegetarian === true ? '<span class="badge text-bg-light border">Vegetarian</span>' : ""}
-            ${(p.allergens || []).map((a) => `<span class="badge text-bg-secondary">${esc(a)}</span>`).join(" ")}
+          <div class="mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-1"><span class="text-body-secondary me-1">Contains:</span>${p.allergens?.length ? p.allergens.map((a) => `<span class="badge rounded-pill text-bg-secondary">${esc(titleCase(a))}</span>`).join("") : "No allergens stated"}</div>
+            ${p.vegan === true || p.vegetarian === true ? `<div class="mt-1"><span class="text-body-secondary">Suitable for:</span> ${p.vegan === true ? "Vegans" : "Vegetarians"}</div>` : ""}
           </div>
           <p class="text-body-secondary small mb-2">${p.scraped_at ? (p.source === "manual" ? "Entered " : "Scraped ") + esc(p.scraped_at) : "Scrape date " + NA}</p>
           <button class="btn btn-primary btn-sm mt-auto" data-id="${esc(p.id)}">Details</button>
@@ -332,7 +393,13 @@ for (const id of ["products", "table"]) $(id).addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-id]");
   if (btn) showDetail(btn.dataset.id);
 });
-document.querySelectorAll('input[name="view"]').forEach((el) => el.addEventListener("change", render));
+document.querySelectorAll("#view-tabs button").forEach((tab) => tab.addEventListener("click", () => {
+  document.querySelectorAll("#view-tabs button").forEach((t) => {
+    t.classList.toggle("active", t === tab);
+    t.setAttribute("aria-selected", t === tab);
+  });
+  render();
+}));
 
 /* ---------- init ---------- */
 function setupControls() {
@@ -359,8 +426,7 @@ function setupControls() {
 fetch("products.json")
   .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
   .then((data) => {
-    // 1+ years is the same as 12+ months
-    products = data.map((p) => (p.age === "1+ Years" ? { ...p, age: "12+ Months" } : p)); setupControls(); render(); })
+    products = data; setupControls(); render(); })
   .catch((e) => {
     $("error").classList.remove("d-none");
     $("error").textContent = `Could not load products.json (${e.message}). If you opened this file directly, serve the folder instead: python3 -m http.server --directory site`;

@@ -15,6 +15,10 @@ logger = logging.getLogger(__name__)
 
 class PiccoloScraper(BaseScraper):
     brand = "Piccolo"
+    # Ages the site doesn't state, given by the owner (product URL -> age)
+    AGE_OVERRIDES = {
+        "https://www.mylittlepiccolo.com/products/babies/piccolo-organic-strawberry-fruit-crisplets/": "18+ Months",
+    }
     domain = "https://www.mylittlepiccolo.com"
     # "Browse all" for each age group. (The Finger Foods category page itself is empty in the
     # raw HTML, but its products are in Browse All.) Accessories, clothing and bundles are in
@@ -194,7 +198,7 @@ class PiccoloScraper(BaseScraper):
             "name": name,
             "source": "scraped",
             "serving_size_g": serving_size,
-            "age": self._parse_age(product.get("age_tags"), name),
+            "age": self._parse_age(product.get("age_tags"), name) or self.AGE_OVERRIDES.get(url),
             "url": url,
             "description": product.get("description") or None,
             "image_url": product.get("image_url"),

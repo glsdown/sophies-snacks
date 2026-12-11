@@ -14,3 +14,6 @@ terraform/terraform.tfvars
 
 # macOS
 .DS_Store
+
+# zip files
+*.zip

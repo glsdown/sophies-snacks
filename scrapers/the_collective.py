@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 from tqdm import tqdm
 
 from scrapers.base import BaseScraper, NutritionalInformation
-from scrapers.helpers import format_number, normalise_allergen, parse_number
+from scrapers.helpers import format_number, normalise_allergen, parse_number, title_case
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +31,7 @@ LABEL_TO_FIELD = {
 
 class TheCollectiveScraper(BaseScraper):
     brand = "The Collective"
+    fibre_is_zero_if_missing = True  # yoghurt: no fibre is stated because there is none
     domain = "https://www.thecollectivedairy.com"
     start_url = "https://www.thecollectivedairy.com/introducin-our-yogs"
     # The ranges linked from the "kids" section of the start page
@@ -245,10 +246,11 @@ class TheCollectiveScraper(BaseScraper):
         return {
             "id": f"the-collective-{product['popup_id']}",
             "brand": self.brand,
-            "name": name,
+            "name": title_case(name),
             "source": "scraped",
             "serving_size_g": self._parse_serving_size(blocks, blocks[weight_i][0]),
-            "age": None,
+            # The site states no age; every product is treated as suitable from 4 months
+            "age": "4+ Months",
             "url": product["url"],
             "description": description,
             "image_url": product.get("image_url"),

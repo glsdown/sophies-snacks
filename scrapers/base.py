@@ -10,7 +10,7 @@ from typing import Literal
 import msgspec
 from tqdm import tqdm
 
-from scrapers.helpers import consolidate_category, parse_number
+from scrapers.helpers import clean_text, consolidate_category, normalise_age, parse_number
 
 logger = logging.getLogger()
 
@@ -31,7 +31,7 @@ class NormalisedProduct(msgspec.Struct):
     brand: str | None = None
     name: str | None = None
     source: str | None = "scraped"
-    serving_size_g: str | None = None
+    serving_size_g: float | None = None
     age: str | None = None
     url: str | None = None
     description: str | None = None
@@ -67,13 +67,50 @@ def apply_category(product: NormalisedProduct) -> NormalisedProduct:
     return product
 
 
+def _round_nutrient(field: str, value: float) -> float:
+    """Calculated values are no more precise than a label: kcal whole, salt 2 dp, other grams 1 dp"""
+    if field == "kcal":
+        return float(round(value))
+    return round(value, 1 if field != "salt" else 2)
+
+
+def fill_missing_fibre(products: list[NormalisedProduct], always: bool = False) -> None:
+    """
+    Where a brand states fibre for some products, one without it has none (0).
+    A brand that never states fibre is left as null, unless `always` is set
+    (for brands whose products have no fibre by nature, such as yoghurts).
+    """
+    for side in ("per_100g", "per_serving"):
+        tables = [getattr(p, side) for p in products]
+        filled = [t for t in tables if any(v is not None for v in msgspec.structs.astuple(t))]
+        if not always and not any(t.fibre is not None for t in filled):
+            continue
+        for t in filled:
+            if t.fibre is None:
+                t.fibre = 0.0
+
+
+def clean_product_text(product: dict) -> dict:
+    """Tidy whitespace in text fields, tidy the age, and make serving size a number"""
+    for key in ("name", "description"):
+        product[key] = clean_text(product.get(key))
+    for key in ("ingredients", "warnings", "may_contain", "allergens"):
+        if product.get(key):
+            product[key] = [t for t in (clean_text(x) for x in product[key]) if t]
+    product["age"] = normalise_age(product.get("age"))
+    size = product.get("serving_size_g")
+    if isinstance(size, str):
+        product["serving_size_g"] = parse_number(size)
+    return product
+
+
 def fill_missing_nutrition(product: NormalisedProduct) -> NormalisedProduct:
     """
     Where only one of per_100g / per_serving is given and the serving size is
     known, calculate the other: per_serving = per_100g * size / 100.
     A side that has any value is never overwritten.
     """
-    size = parse_number(product.serving_size_g) if product.serving_size_g else None
+    size = product.serving_size_g
     if not size:
         return product
     has_100g = any(v is not None for v in msgspec.structs.astuple(product.per_100g))
@@ -88,7 +125,7 @@ def fill_missing_nutrition(product: NormalisedProduct) -> NormalisedProduct:
         source, factor, target = product.per_serving, 100 / size, "per_100g"
     calculated = NutritionalInformation(
         **{
-            k: None if v is None else round(v * factor, 2)
+            k: None if v is None else _round_nutrient(k, v * factor)
             for k, v in msgspec.structs.asdict(source).items()
         }
     )
@@ -100,6 +137,8 @@ def fill_missing_nutrition(product: NormalisedProduct) -> NormalisedProduct:
 class BaseScraper(ABC):
     output_files = Path(__file__).parent.parent / "data"
     brand: str
+    # True where a missing fibre figure means none (e.g. an all-yoghurt brand)
+    fibre_is_zero_if_missing: bool = False
 
     @property
     def file_stem(self) -> str:
@@ -139,28 +178,20 @@ class BaseScraper(ABC):
         ) as f:
             json.dump(products, f)
 
-    def process(self) -> tuple[list[NormalisedProduct], list[dict]]:
-        """Returns a cleaned list of products scraped from the site"""
-
-        # Scrape the products
-        products = self.scrape()
-        scraped_at = date.today().isoformat()
-
-        # Store the raw data
-        self.save_raw_product_data(products)
-
-        # Clean products
+    def normalise_products(
+        self, products: list[dict], scraped_at: str
+    ) -> tuple[list[NormalisedProduct], list[dict]]:
+        """Normalise raw products, returning (normalised products, errors)"""
         final_list = []
         error_list = []
         for product in tqdm(products, desc=f"Normalising {self.brand}", unit="product"):
             try:
                 # Clean up the product
-                clean_product = self.normalise(product=product)
+                clean_product = clean_product_text(self.normalise(product=product))
                 # Convert to the correct type
                 clean_product = msgspec.convert(clean_product, type=NormalisedProduct)
                 clean_product.scraped_at = scraped_at
                 apply_category(clean_product)
-                fill_missing_nutrition(clean_product)
                 final_list.append(clean_product)
             except Exception as e:
                 # If an error is raised, log it and add to the error list
@@ -175,6 +206,26 @@ class BaseScraper(ABC):
                 logger.error(error_message)
                 error_list.append({"error": str(e), "product": product})
 
+        # Brand-wide steps, then calculate whichever nutrition side is missing
+        fill_missing_fibre(final_list, always=self.fibre_is_zero_if_missing)
+        for product in final_list:
+            fill_missing_nutrition(product)
+        return final_list, error_list
+
+    def process(self) -> tuple[list[NormalisedProduct], list[dict]]:
+        """Returns a cleaned list of products scraped from the site"""
+
+        # Scrape the products
+        products = self.scrape()
+        scraped_at = date.today().isoformat()
+
+        # Store the raw data
+        self.save_raw_product_data(products)
+
+        # Clean products
+        final_list, error_list = self.normalise_products(products, scraped_at)
+
         # Store the data
         self.save_normalised_product_data(final_list)
         self.save_error_product_data(error_list)
+        return final_list, error_list

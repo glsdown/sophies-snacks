@@ -168,3 +168,29 @@ def consolidate_category(
         if any(k in lowered for k in keywords):
             return category
     return None
+
+
+def clean_text(text: str | None) -> str | None:
+    """Collapse runs of whitespace (including non-breaking spaces) and trim: 'a\xa0 b ' -> 'a b'"""
+    if text is None:
+        return None
+    return re.sub(r"\s+", " ", text).strip()
+
+
+_SMALL_WORDS = {"a", "an", "and", "of", "the", "with", "in", "for", "to", "or"}
+
+
+def title_case(text: str) -> str:
+    """'tummy goodness blueberry and oats' -> 'Tummy Goodness Blueberry and Oats'"""
+    words = text.split(" ")
+    return " ".join(
+        w if (i and w in _SMALL_WORDS) or not w else w[0].upper() + w[1:]
+        for i, w in enumerate(words)
+    )
+
+
+def normalise_age(age: str | None) -> str | None:
+    """'1+ Years' -> '12+ Months', so one age is not written two ways"""
+    if age and (m := re.fullmatch(r"1\+\s*years?", age.strip(), re.IGNORECASE)):
+        return "12+ Months"
+    return age

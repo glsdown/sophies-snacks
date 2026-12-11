@@ -39,6 +39,8 @@ query ($sku: SKU!) {
 
 class HeinzScraper(BaseScraper):
     brand = "Heinz"
+    # Ages the site doesn't state, given by the owner (SKU -> age)
+    AGE_OVERRIDES = {17922531: "12+ Months"}  # Macaroni & Cheese with Veggies Tray 5x200g
     domain = "https://heinztohome.co.uk"
     listing_url = "https://heinztohome.co.uk/c/heinz-baby/baby-build-a-box/"
     rate_limit_s = 1.0
@@ -161,7 +163,7 @@ class HeinzScraper(BaseScraper):
             "name": title,
             "source": "scraped",
             "serving_size_g": serving_size_g,
-            "age": self._parse_age(title),
+            "age": self._parse_age(title) or self.AGE_OVERRIDES.get(sku),
             "url": self.domain + url,
             "description": self._parse_description(product.get("synopsis")),
             "image_url": product.get("image_url"),

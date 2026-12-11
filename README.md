@@ -109,7 +109,7 @@ This is where units are harmonised (e.g. converting per-serving to per-100g **on
   "brand": "Organix",
   "name": "Banana Soft Oaty Bar",
   "source": "scraped",
-  "serving_size_g": "23",
+  "serving_size_g": 23,
   "age": "12+ Months",
   "url": "https://www.organix.com/our-foods/toddler/banana-soft-oaty-bars",
   "description": "Looking for a snack-time hero for your toddler? Look no further... Organix Soft Oaty Bars are here to save the day! These fruity legends, are packed with juicy raisins and wholegrain oats, bringing a burst of real flavour in every bite.",
@@ -264,8 +264,10 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
   - The Collective multipacks list an ingredient list per flavour; all lists are kept in order, each starting with its flavour label (`Strawberry: Live yoghurt…`).
   - The Collective only gives per 100g, so `per_serving` is left empty, and a multipack (`6 X 42g`) has no serving size.
 - **Scrape date.** `BaseScraper.process()` stamps every normalised product with `scraped_at` (ISO date of the run). The site shows it on the card and in the details modal. Manual products carry a hand-entered `scraped_at` (the day they were typed in), shown as "Entered".
-- **Calculated nutrition.** When a product has a serving size and only one of `per_100g` / `per_serving` has values, the other is calculated (`per_serving = per_100g × size / 100`, rounded to 2 dp) and `nutrition_calculated` records which side. A side with any value is never overwritten. The site marks calculated columns.
+- **Calculated nutrition.** When a product has a serving size and only one of `per_100g` / `per_serving` has values, the other is calculated (`per_serving = per_100g × size / 100`, rounded like a label: kcal whole, salt 2 dp, other grams 1 dp) and `nutrition_calculated` records which side. A side with any value is never overwritten. The site marks calculated columns.
 - **Categories.** `category` is a common category so brands can be compared (Yoghurts, Pouches, Meals, Breakfast and cereals, Puddings, Finger foods and snacks, Bars and biscuits); the brand's own range name is kept in `range`. `consolidate_category()` in `helpers.py` maps by brand and range, then by keywords in the product name, else null. Mappings are tables in `helpers.py`. Manual products set both by hand (Pudstars: Puddings).
+- **Normalisation applied to every product** (`BaseScraper.normalise_products`): whitespace in names, descriptions and ingredient lists is tidied; `1+ Years` becomes `12+ Months`; `serving_size_g` is a number; and where a brand states fibre for some products, one without it is given 0 (a brand that never states fibre stays null, unless its scraper sets `fibre_is_zero_if_missing`, as for the all-yoghurt Little Yeos and The Collective, where a missing fibre figure means 0, also set by hand on the Pudstars).
+- **Assumed values (deliberate exceptions).** Two products whose pages state no age have it set by the owner in `AGE_OVERRIDES` (Heinz Macaroni & Cheese tray: 12+ Months; Piccolo Strawberry Fruit Crisplets: 18+ Months). The Collective and Little Yeos state no age, so every product is `4+ Months`. The Collective's names are title-cased (the site has them in lower case). Little Yeos has no descriptions, so each is written from a template (`DESCRIPTION_TEMPLATE` in `little_yeos.py`). Calculated nutrition is rounded like a label: kcal whole, salt 2 dp, other grams 1 dp.
 - **Category scores.** `scorer.py` adds `category_scores` (same 1-10 scoring, among products in the same category) beside the overall `scores`. The site shows both on each card, and uses the category scores for sorting when a category is selected.
 - **Manual products.** The Collective's Pudstars buttons open the Super Spoonies popups, so there is no Pudstars data to scrape. They are entered by hand in `manual.json` from the Tesco product pages.
   - Piccolo marks allergens by underlining whole ingredient phrases. Each is stored as the allergen names it states ('Organic Whole Milk Yoghurt (50%)' -> `milk`; 'gluten free' does not state gluten). A phrase that states none ('Organic Bananas (35%)') is dropped. Cheese, cheddar and parmigiano state `milk`, and Piccolo's 'peanuts nuts' means `peanuts` and `nuts`.
@@ -279,4 +281,3 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
 ## Improvements
 
 - Add de-duplication step (e.g. multipacks vs individual items)
-- Improve formatting

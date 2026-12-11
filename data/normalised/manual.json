@@ -3,8 +3,8 @@
     "id": "manual-the-collective-pudstars-strawberries-cream-banana-custard",
     "brand": "The Collective",
     "name": "Pudstars Strawberries & Cream / Banana & Custard",
-    "serving_size_g": "85",
-    "age": null,
+    "serving_size_g": 85.0,
+    "age": "4+ Months",
     "url": "https://www.thecollectivedairy.com/pudstars",
     "description": "2 Strawberry and Cream Yoghurts and 2 Banana and Custard Flavour Yoghurts. Out-of-this-world puddings! Creamy whole milk yoghurt- 2 pots of Strawberries & Cream and 2 pots of Banana & Custard. All the flavour of their favourite desserts in a smooth yoghurt with no bits and nothing artificial. Plus, they’re a source of calcium and protein, and high in vitamin D too!",
     "image_url": "https://static.wixstatic.com/media/dd0897_920fbd8d9d8847c6b5554bd0f238b4a7~mv2.png/v1/fill/w_374,h_362,al_c,lg_1,q_85,enc_avif,quality_auto/Pud1.png",
@@ -47,7 +47,7 @@
       "sugar": 7.3,
       "fat": 4.3,
       "saturates": 2.8,
-      "fibre": null,
+      "fibre": 0.0,
       "salt": 0.08
     },
     "per_100g": {
@@ -57,7 +57,7 @@
       "sugar": 8.6,
       "fat": 5.1,
       "saturates": 3.4,
-      "fibre": null,
+      "fibre": 0.0,
       "salt": 0.1
     },
     "scraped_at": "2026-12-11",
@@ -67,8 +67,8 @@
     "id": "manual-the-collective-pudstars-apple-crumble-vanilla-custard",
     "brand": "The Collective",
     "name": "Pudstars Apple Crumble / Vanilla Custard",
-    "serving_size_g": "85",
-    "age": null,
+    "serving_size_g": 85.0,
+    "age": "4+ Months",
     "url": "https://www.thecollectivedairy.com/pudstars",
     "description": "2 Apple Crumble Flavour Yoghurt and 2 Vanilla Custard Flavour Yoghurt. Out-of-this-world puddings! Creamy whole milk yoghurt- 2 pots of Apple Crumble and 2 pots of Vanilla Custard. All the flavour of their favourite desserts in a smooth yoghurt with no bits and nothing artificial. Plus, they’re a source of calcium and protein, and high in vitamin D too!",
     "image_url": "https://static.wixstatic.com/media/dd0897_2645953d7d1d4c549f6a3913c227b134~mv2.png/v1/fill/w_374,h_362,al_c,lg_1,q_85,enc_avif,quality_auto/Pud2.png",
@@ -112,7 +112,7 @@
       "sugar": 7.3,
       "fat": 4.0,
       "saturates": 2.7,
-      "fibre": null,
+      "fibre": 0.0,
       "salt": 0.09
     },
     "per_100g": {
@@ -122,7 +122,7 @@
       "sugar": 8.6,
       "fat": 4.8,
       "saturates": 3.2,
-      "fibre": null,
+      "fibre": 0.0,
       "salt": 0.11
     },
     "scraped_at": "2026-12-11",

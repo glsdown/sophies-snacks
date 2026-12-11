@@ -17,6 +17,7 @@ NON_ALLERGEN_BOLD = {"allergy advice", "bold", "suitable for vegetarians", "suit
 
 class LittleYeosScraper(BaseScraper):
     brand = "Little Yeos"
+    fibre_is_zero_if_missing = True  # yoghurt: no fibre is stated because there is none
     domain = "https://www.yeovalley.co.uk"
     listing_url = "https://www.yeovalley.co.uk/our-food/little-yeos"
     headers = {
@@ -92,6 +93,12 @@ class LittleYeosScraper(BaseScraper):
 
     # --------------------------------------------------------------- normalise
 
+    # The site has no product descriptions, so each one is written from this template
+    DESCRIPTION_TEMPLATE = (
+        "{product_name} from Yeo Valley Organic's Little Yeos range. "
+        "Dinky pots and pouches \u2013 perfect for little tummies."
+    )
+
     def normalise(self, product: dict) -> dict:
         """
         Return a cleaned version of the extracted product information
@@ -125,9 +132,10 @@ class LittleYeosScraper(BaseScraper):
             "name": name,
             "source": "scraped",
             "serving_size_g": self._parse_serving_size(product.get("sizes")),
-            "age": None,
+            # The site states no age; every product is treated as suitable from 4 months
+            "age": "4+ Months",
             "url": f"{self.listing_url}#{product['anchor']}",
-            "description": None,
+            "description": self.DESCRIPTION_TEMPLATE.format(product_name=name),
             "image_url": product.get("image_url"),
             "category": product.get("sub_range"),
             "ingredients": self._parse_ingredients(paragraphs),
