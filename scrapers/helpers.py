@@ -53,3 +53,22 @@ def parse_number(value: str) -> float | None:
 def format_number(value: float) -> str:
     """15.0 -> '15', 7.5 -> '7.5'"""
     return f"{value:g}"
+
+
+# Different spellings of the same allergen, so filters don't show duplicates
+ALLERGEN_ALIASES = {
+    "oat": "oats",
+    "nut": "nuts",
+    "egg white": "egg",
+    "egg whites": "egg",
+}
+
+
+def normalise_allergen(text: str) -> str:
+    """
+    '(Milk)' -> 'milk', 'Egg whites' -> 'egg', 'Oat' -> 'oats'.
+    Brackets, asterisks and other punctuation are dropped and the case lowered.
+    """
+    text = re.sub(r"[^\w\s-]", "", text.lower())
+    text = re.sub(r"\s+", " ", text).strip()
+    return ALLERGEN_ALIASES.get(text, text)

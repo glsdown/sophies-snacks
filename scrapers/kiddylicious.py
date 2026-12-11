@@ -8,7 +8,7 @@ from bs4 import BeautifulSoup
 from tqdm import tqdm
 
 from scrapers.base import BaseScraper
-from scrapers.helpers import format_number, parse_number
+from scrapers.helpers import format_number, normalise_allergen, parse_number
 
 logger = logging.getLogger(__name__)
 
@@ -298,7 +298,8 @@ class KiddyliciousScraper(BaseScraper):
                 if not name:
                     continue
                 target = may_contain if "*" in name else allergens
-                target.append(name.replace("*", "").strip().lower())
+                if cleaned := normalise_allergen(name):
+                    target.append(cleaned)
         return (
             list(dict.fromkeys(allergens)),
             list(dict.fromkeys(may_contain)),

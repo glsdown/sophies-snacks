@@ -4,14 +4,18 @@ This repository holds code for an application to provide analysis of different b
 
 ## Scrapers
 
-- [x] Organix
-- [x] Kiddylicious
-- [x] Ella's Kitchen
-- [ ] Little Freddie
-- [ ] Little Yeos
-- [ ] Mamia
-- [ ] Piccolo
-- [ ] The Collective
+- [x] Organix (https://www.organix.com/our-foods)
+- [x] Kiddylicious (https://www.kiddylicious.com/gb/get-know-our-yummy-range)
+- [x] Ella's Kitchen (https://www.ellaskitchen.co.uk/shop/all-products)
+- [ ] The Collective (https://www.thecollectivedairy.com/introducin-our-yogs)
+- [ ] Little Freddie (https://littlefreddie.com/products)
+- [ ] Little Yeos (https://www.yeovalley.co.uk/our-food/little-yeos)
+- [ ] Mamia (https://www.aldi.co.uk/products/baby-toddler/baby-snacks-finger-food/k/1588161416978057002)
+- [ ] Piccolo (https://www.mylittlepiccolo.com/product-category/babies/)
+- [ ] Heinz (https://heinztohome.co.uk/c/heinz-baby/baby-build-a-box/)
+- [ ] Sainsburys Little Ones (https://www.sainsburys.co.uk/groceries/browse/baby-and-toddler/baby-and-toddler-meals/c:1018695/brand:little%20ones,sainsbury%27s)
+- [ ] Hipp Organic (https://www.hipp.co.uk/shop/baby-foods)
+- [ ] Tesco Fred and Flo (https://www.tesco.com/shop/en-GB/browse/baby-and-toddler/baby-and-toddler-food/all?sortBy=relevance&facetsArgs=brands%3ATESCO%7C%7Cbrands%3AFRED+%26+FLO&count=24)
 
 ## Build Plan
 

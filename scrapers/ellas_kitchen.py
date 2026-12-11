@@ -9,7 +9,7 @@ from bs4 import BeautifulSoup, Tag
 from tqdm import tqdm
 
 from scrapers.base import BaseScraper
-from scrapers.helpers import format_number, parse_number
+from scrapers.helpers import format_number, normalise_allergen, parse_number
 
 logger = logging.getLogger(__name__)
 
@@ -194,7 +194,9 @@ class EllasKitchenScraper(BaseScraper):
         }
 
         if details is not None:
-            raw["ages"] = [_clean(a) for a in details.select("p.product-age-range a")]
+            raw["ages"] = [
+                text for a in details.select("p.product-age-range a") if (text := _clean(a))
+            ]
             raw["tagline"] = _clean(details.find("h3"))
             raw["descriptor"] = _clean(details.find("h4"))
             raw["paragraphs"] = [
@@ -220,7 +222,7 @@ class EllasKitchenScraper(BaseScraper):
             for table in details.select("table.product-nutrition__table"):
                 raw["nutrition_tables"].append(
                     [
-                        [_clean(cell, " ") for cell in row.find_all(["th", "td"])]
+                        [_clean(cell, " ") or "" for cell in row.find_all(["th", "td"])]
                         for row in table.find_all("tr")
                     ]
                 )
@@ -258,7 +260,10 @@ class EllasKitchenScraper(BaseScraper):
         tables = product.get("nutrition_tables") or []
         if len(tables) != 1:
             raise ValueError(f"Expected one nutrition table, found {len(tables)}")
-        per_100g, per_serving = self._parse_nutrition(tables[0])
+        serving_size_g = self._parse_serving_size(product.get("descriptor"))
+        per_100g, per_serving, serving_size_g = self._parse_nutrition(
+            tables[0], serving_size_g
+        )
 
         dietary = {d.lower() for d in product.get("dietary") or []}
         vegan: bool | str = True if "vegan" in dietary else "unknown"
@@ -272,7 +277,7 @@ class EllasKitchenScraper(BaseScraper):
             "brand": self.brand,
             "name": name,
             "source": "scraped",
-            "serving_size_g": self._parse_serving_size(product.get("descriptor")),
+            "serving_size_g": serving_size_g,
             "age": self._parse_age(product.get("ages")),
             "url": url,
             "description": paragraphs[0] if paragraphs else None,
@@ -308,10 +313,10 @@ class EllasKitchenScraper(BaseScraper):
     def _parse_allergens(bold: list[str] | None) -> list[str]:
         """Allergens are shown in bold within the ingredients, e.g. 'yoghurt (**milk**)'"""
         allergens = [
-            part.strip().lower()
+            name
             for text in bold or []
             for part in text.split(",")
-            if part.strip()
+            if (name := normalise_allergen(part))
         ]
         return list(dict.fromkeys(allergens))
 
@@ -380,16 +385,32 @@ class EllasKitchenScraper(BaseScraper):
         return None
 
     @classmethod
-    def _parse_nutrition(cls, rows: list[list[str]]) -> tuple[dict, dict]:
+    def _parse_nutrition(
+        cls, rows: list[list[str | None]], serving_size_g: str | None
+    ) -> tuple[dict, dict, str | None]:
         """
-        Columns are 'Per 100g' and 'Per Pack'. Energy shows both units in one
+        Columns are normally 'Per 100g' and 'Per Pack'. Energy shows both units in one
         cell ('210KJ 50Kcal'), and only the kcal figure is used.
+
+        Some products only have a 'Per Pack' column. That is only usable when the pack
+        is stated as 100g (in the descriptor), as then per pack is per 100g.
+
+        Returns (per_100g, per_serving, serving size in grams as a string)
         """
-        if not rows or len(rows[0]) < 2 or not re.fullmatch(
-            r"per\s*100\s*g", rows[0][1].strip(), re.IGNORECASE
-        ):
+        rows = [[cell or "" for cell in row] for row in rows if any(row)]
+        header = [cell.strip().lower() for cell in rows[0]] if rows else []
+        per_pack_only = (
+            len(header) == 2 and re.fullmatch(r"per\s*(pack|pot|pouch)", header[1]) is not None
+        )
+        if per_pack_only:
+            if serving_size_g != "100":
+                raise ValueError(
+                    f"Nutrition is per pack only and the pack isn't stated as 100g: {rows[:1]}"
+                )
+            serving_size_g = "100"
+        elif len(header) < 2 or not re.fullmatch(r"per\s*100\s*g", header[1]):
             raise ValueError(f"Second nutrition column is not per 100g: {rows[:1]}")
-        has_serving = len(rows[0]) > 2
+        has_serving = len(header) > 2
 
         def value(cell: str, field: str) -> float | None:
             if field == "kcal":
@@ -400,15 +421,17 @@ class EllasKitchenScraper(BaseScraper):
         per_100g: dict = {}
         per_serving: dict = {}
         for row in rows[1:]:
-            field = cls._nutrient_field(row[0]) if row else None
-            if not field or len(row) < 2:
+            field = cls._nutrient_field(row[0])
+            if not field or len(row) < 2 or not row[1]:
                 continue
             per_100g[field] = value(row[1], field)
-            if has_serving and len(row) > 2:
+            if per_pack_only:
+                per_serving[field] = per_100g[field]
+            elif has_serving and len(row) > 2:
                 per_serving[field] = value(row[2], field)
         if not per_100g:
             raise ValueError("Nutrition table has no recognised nutrients")
-        return per_100g, per_serving
+        return per_100g, per_serving, serving_size_g
 
 
 # ------------------------------------------------------------------- helpers
