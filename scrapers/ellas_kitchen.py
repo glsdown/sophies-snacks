@@ -271,6 +271,12 @@ class EllasKitchenScraper(BaseScraper):
         vegetarian: bool | str = True if "vegetarian" in dietary or vegan is True else "unknown"
 
         paragraphs = product.get("paragraphs") or []
+        # Promotional paragraphs can come first; the product's own starts 'hello, I'm...'
+        description = next(
+            (p for p in paragraphs if p.lower().startswith("hello")),
+            paragraphs[0] if paragraphs else None,
+        )
+        ingredients, may_contain = self._parse_ingredients(product.get("ingredient_paragraphs"))
 
         return {
             "id": f"ellas-kitchen-{url.rstrip('/').split('/')[-1]}",
@@ -280,12 +286,12 @@ class EllasKitchenScraper(BaseScraper):
             "serving_size_g": serving_size_g,
             "age": self._parse_age(product.get("ages")),
             "url": url,
-            "description": paragraphs[0] if paragraphs else None,
+            "description": description,
             "image_url": product.get("image_url"),
             "category": self._parse_category(product.get("range_filters")),
-            "ingredients": self._parse_ingredients(product.get("ingredient_paragraphs")),
+            "ingredients": ingredients,
             "allergens": self._parse_allergens(product.get("ingredient_bold")),
-            "may_contain": [],
+            "may_contain": may_contain,
             "warnings": [],
             "vegetarian": vegetarian,
             "vegan": vegan,
@@ -296,18 +302,34 @@ class EllasKitchenScraper(BaseScraper):
     @staticmethod
     def _parse_name(product: dict) -> str | None:
         """'Apple Puree | Baby Food Pouch | Ella's Kitchen' -> 'Apple Puree'"""
-        title = (product.get("page_title") or "").split("|")[0].strip()
+        # Offer pages are titled 'Offer| Buy Cheesy Veg Waves Kids Snack | Ella's Kitchen'
+        segments = [s.strip() for s in (product.get("page_title") or "").split("|")]
+        segments = [re.sub(r"^Buy\s+", "", s) for s in segments if s.lower() != "offer"]
+        title = segments[0] if segments else ""
         if title and title != "Ella's Kitchen":
             return title
         return product.get("descriptor") or None
 
     @staticmethod
-    def _parse_ingredients(paragraphs: list[str] | None) -> list[str]:
-        """Items are separated by ' | ' in one paragraph, or each have a paragraph"""
-        items = []
+    def _parse_ingredients(paragraphs: list[str] | None) -> tuple[list[str], list[str]]:
+        """
+        Items are separated by ' | ' in one paragraph, or each have a paragraph.
+        Footnotes ('*I have no organic certification') aren't ingredients, and
+        'I may contain gluten + soya' gives the may-contain allergens.
+        Returns (ingredients, may_contain)
+        """
+        ingredients, may_contain = [], []
         for paragraph in paragraphs or []:
-            items += [i.strip() for i in paragraph.split("|") if i.strip()]
-        return items
+            for item in (i.strip("\ufeff \t") for i in paragraph.split("|")):
+                if not item:
+                    continue
+                m = re.match(r"I may (?:contain|contact)\s+(.*)", item, re.IGNORECASE)
+                if m:
+                    parts = re.split(r",|\+|\band\b", m.group(1).rstrip(". "))
+                    may_contain += [a for part in parts if (a := normalise_allergen(part))]
+                elif not item.startswith("*"):
+                    ingredients.append(item)
+        return ingredients, list(dict.fromkeys(may_contain))
 
     @staticmethod
     def _parse_allergens(bold: list[str] | None) -> list[str]:
@@ -355,7 +377,13 @@ class EllasKitchenScraper(BaseScraper):
         stated in the product descriptor ('... pouch 6+ months 70g'), so it's used when
         it gives exactly one weight and isn't a multipack ('6 x 90g').
         """
-        if not descriptor or re.search(r"\d\s*x\s*\d", descriptor, re.IGNORECASE):
+        if not descriptor:
+            return None
+        # A multipack ('4 x 80g'): the table's column is per single pot/bag, so 80g
+        multipack = re.findall(r"\d+\s*x\s*(\d+(?:\.\d+)?)\s*g\b", descriptor, re.IGNORECASE)
+        if len(multipack) == 1:
+            return format_number(float(multipack[0]))
+        if re.search(r"\d\s*x\s*\d", descriptor, re.IGNORECASE):
             return None
         weights = {
             float(w) * (1000 if unit.lower() == "kg" else 1)
