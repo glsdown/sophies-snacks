@@ -18,9 +18,10 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 SCRAPERS = [
     # scrapers.EllasKitchenScraper(),
     # scrapers.KiddyliciousScraper(),
-    scrapers.LittleFreddieScraper(),
+    # scrapers.LittleFreddieScraper(),
+    scrapers.LittleYeosScraper(),
     # scrapers.OrganixScraper(),
-    scrapers.TheCollectiveScraper(),
+    # scrapers.TheCollectiveScraper(),
 ]
 
 
