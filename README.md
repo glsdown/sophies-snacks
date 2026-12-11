@@ -99,7 +99,7 @@ Each scraper's `normalise()` method turns a raw product into the shape below. `p
 
 This is where units are harmonised (e.g. converting per-serving to per-100g **only when the serving weight is explicitly stated on the page**). If a conversion cannot be made without inference, the field is left `null`.
 
-**The no-inference rule is enforced here:** if a field is missing or ambiguous, write `null`. The site displays `null` as "not available". Never fill in a value by assumption or estimation.
+**The no-inference rule is enforced here:** if a field is missing or ambiguous, write `null`. The site displays `null` as "N/A". Never fill in a value by assumption or estimation.
 
 #### Output shape (per product)
 
@@ -212,7 +212,7 @@ A single `index.html` that fetches `products.json` from the same S3 bucket. Filt
 - No framework
 - No backend
 - Bootstrap (Bootswatch Flatly and Darkly) from a CDN, with a theme switch
-- Search (name, brand, ingredients), category, age, vegetarian/vegan and allergen filters, and sorting by score
+- Brand, category, age, vegetarian/vegan and allergen filters, and sorting by score, with a card view and a table view grouped by category
 - Browsers block `fetch` from `file://`, so view it locally with `python3 -m http.server --directory site`
 
 ✅ **Done when:** the site loads and displays products correctly when served locally
@@ -278,7 +278,5 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
 
 ## Improvements
 
-- Easier to compare products e.g. tabulated
 - Add de-duplication step (e.g. multipacks vs individual items)
 - Improve formatting
-- Add brand summaries

@@ -15,6 +15,7 @@
       background: linear-gradient(90deg, var(--c) var(--fill), var(--bs-gray-400) var(--fill));
       -webkit-background-clip: text; background-clip: text; color: transparent; }
     .stars::before { content: "★★★★★"; }
+    .category-row { cursor: pointer; user-select: none; }
     .score-table td, .score-table th { padding: .1rem .35rem; vertical-align: middle; font-weight: normal; }
   </style>
 </head>
@@ -34,20 +35,20 @@
 
 <main class="container pb-5">
   <p class="text-body-secondary">
-    Snacks compared on nutrition per 100g. Scores run from 1 to 5, where 5 is best, and are
-    relative to the other products listed here. Anything the manufacturer's page doesn't state is
-    shown as "not available".
+    Snacks compared on nutrition per 100g. Star ratings run up to 5, where 5 is best, and are
+    relative to the other products listed here, overall and within each category. Anything the manufacturer's page doesn't state is
+    shown as "N/A".
   </p>
 
   <div class="card card-body mb-4">
     <div class="row g-3">
       <div class="col-12 col-lg-5">
-        <label class="form-label" for="search">Search</label>
-        <input id="search" type="search" class="form-control" placeholder="Name, brand or ingredient, e.g. yoghurt">
-      </div>
-      <div class="col-12 col-md-4 col-lg-3">
         <label class="form-label" for="category">Category</label>
         <select id="category" class="form-select"><option value="">All categories</option></select>
+      </div>
+      <div class="col-12 col-md-4 col-lg-3">
+        <label class="form-label" for="brand">Brand</label>
+        <select id="brand" class="form-select"><option value="">All brands</option></select>
       </div>
       <div class="col-6 col-md-4 col-lg-2">
         <label class="form-label" for="age">Age</label>
@@ -85,9 +86,19 @@
     </p>
   </div>
 
-  <p id="count" class="text-body-secondary"></p>
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+    <p id="count" class="text-body-secondary mb-0"></p>
+    <div class="btn-group btn-group-sm" role="group" aria-label="View">
+      <input type="radio" class="btn-check" name="view" id="view-cards" value="cards" checked>
+      <label class="btn btn-outline-primary" for="view-cards">Cards</label>
+      <input type="radio" class="btn-check" name="view" id="view-table" value="table">
+      <label class="btn btn-outline-primary" for="view-table">Table by category</label>
+    </div>
+  </div>
+  <div id="summary" class="mb-3"></div>
   <div id="error" class="alert alert-danger d-none"></div>
   <div id="products" class="row g-3"></div>
+  <div id="table" class="table-responsive d-none"></div>
 </main>
 
 <div class="modal fade" id="detail" tabindex="-1" aria-hidden="true">
@@ -116,7 +127,7 @@ const NUTRIENTS = [
   ["fibre", "Fibre", "g"], ["protein", "Protein", "g"], ["salt", "Salt", "g"],
 ];
 const scoreColour = (s) => (s >= 8 ? "var(--bs-success)" : s >= 6 ? "var(--bs-info)" : s >= 4 ? "var(--bs-warning)" : "var(--bs-danger)");
-const NA = "not available";
+const NA = "N/A";
 
 let products = [];
 const $ = (id) => document.getElementById(id);
@@ -151,13 +162,13 @@ function scoreTable(p) {
 
 /* ---------- filters ---------- */
 function filtered() {
-  const q = $("search").value.trim().toLowerCase();
+  const brand = $("brand").value;
   const age = $("age").value;
   const category = $("category").value;
   const withMay = $("mayContain").checked;
   const excluded = [...document.querySelectorAll("#allergens input:checked")].map((i) => i.value);
   const list = products.filter((p) =>
-    (!q || `${p.name} ${p.brand} ${(p.ingredients || []).join(" ")}`.toLowerCase().includes(q)) &&
+    (!brand || p.brand === brand) &&
     (!category || p.category === category) &&
     (!age || ageValue(p) <= ageValue({ age })) &&
     (!$("vegetarian").checked || p.vegetarian === true || p.vegan === true) &&
@@ -181,9 +192,78 @@ function filtered() {
   return list;
 }
 
+// "6+ Months" -> "6M+", "3+ Years" -> "3Y+"
+const shortAge = (age) => { const m = /^(\d+)\+ (Months|Years)/.exec(age || ""); return m ? `${m[1]}${m[2][0]}+` : NA; };
+
+// Average score per brand across the filtered products
+function renderSummary(list) {
+  const category = $("category").value;
+  const brands = [...new Set(list.map((p) => p.brand))].sort();
+  if (!brands.length) { $("summary").innerHTML = ""; return; }
+  const avg = (items, k) => {
+    const v = items.map((p) => (category ? p.category_scores : p.scores)?.[k]).filter((s) => s != null);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  };
+  const avgStars = (score) => score == null ? stars(null)
+    : `<span class="stars" role="img" aria-label="${(score / 2).toFixed(1)} out of 5 stars" title="${(score / 2).toFixed(1)} / 5" style="--fill:${score * 10}%;--c:${scoreColour(score)}"></span> <span class="text-body-secondary small">${(score / 2).toFixed(1)}</span>`;
+  // Same order as the product sort: by average score (best first), youngest age, or name
+  const sort = $("sort").value;
+  const sortKey = (b) => {
+    const items = list.filter((p) => p.brand === b);
+    if (sort === "age") return Math.min(...items.map(ageValue));
+    return -(avg(items, sort) ?? -1);
+  };
+  if (sort !== "name") brands.sort((a, b) => sortKey(a) - sortKey(b) || a.localeCompare(b));
+  const rows = brands.map((b) => {
+    const items = list.filter((p) => p.brand === b);
+    return `<tr><td>${esc(b)}</td><td>${items.length}</td>${Object.keys(SCORES).map((k) => `<td class="text-nowrap">${avgStars(avg(items, k))}</td>`).join("")}</tr>`;
+  }).join("");
+  $("summary").innerHTML = `<div class="card card-body py-2">
+    <div class="fw-semibold mb-1">Average score by brand <span class="fw-normal text-body-secondary small">(${category ? "within " + esc(category) : "overall"}, for the products shown, sorted by the Sort by selection)</span></div>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Brand</th><th>Products</th>${Object.values(SCORES).map((l) => `<th>${l}</th>`).join("")}</tr></thead>
+      <tbody>${rows}</tbody></table></div></div>`;
+}
+
+const collapsed = new Set(); // categories collapsed in the table view
+
+function renderTable(list) {
+  const groups = new Map();
+  for (const p of list) {
+    const c = p.category || "No category";
+    if (!groups.has(c)) groups.set(c, []);
+    groups.get(c).push(p);
+  }
+  const names = [...groups.keys()].sort((a, b) => (a === "No category") - (b === "No category") || a.localeCompare(b));
+  const cell = (p, k) => {
+    const v = p.per_100g?.[k];
+    return `<td class="text-nowrap">${stars(p.category_scores?.[k])} <span class="text-body-secondary small">${v == null ? NA : v + "g"}</span></td>`;
+  };
+  const head = `<thead><tr><th>Brand</th><th>Product</th><th>Age</th>${Object.entries(SCORES).map(([k, l]) => `<th aria-sort="${$("sort").value === k ? "descending" : "none"}"><button class="btn btn-link p-0 fw-bold text-decoration-none" data-sort="${k}" title="Sort by ${l.toLowerCase()} score, best first">${l} ${$("sort").value === k ? "▼" : "⇅"}</button></th>`).join("")}</tr></thead>`;
+  const body = names.map((c) => `
+    <tr class="table-active category-row" data-category="${esc(c)}" role="button" tabindex="0" aria-expanded="${!collapsed.has(c)}"><th colspan="7"><span class="chevron">${collapsed.has(c) ? "▸" : "▾"}</span> ${esc(c)} <span class="fw-normal text-body-secondary">(${groups.get(c).length})</span></th></tr>
+    ${groups.get(c).map((p) => `<tr data-in="${esc(c)}" class="${collapsed.has(c) ? "d-none" : ""}">
+      <td>${esc(p.brand)}</td>
+      <td><button class="btn btn-link p-0 text-start" data-id="${esc(p.id)}">${esc(p.name)}</button></td>
+      <td class="text-nowrap">${shortAge(p.age)}</td>
+      ${Object.keys(SCORES).map((k) => cell(p, k)).join("")}
+    </tr>`).join("")}`).join("");
+  $("table").innerHTML = list.length
+    ? `<div class="mb-2"><button class="btn btn-sm btn-outline-secondary" data-collapse="all">Collapse all</button>
+       <button class="btn btn-sm btn-outline-secondary" data-collapse="none">Expand all</button></div>
+       <table class="table table-sm table-hover align-middle">${head}<tbody>${body}</tbody></table>
+       <p class="small text-body-secondary">Stars show the score within the category, and values are per 100g.</p>`
+    : '<p class="text-body-secondary">No products match these filters.</p>';
+}
+
 function render() {
   const list = filtered();
   $("count").textContent = `${list.length} of ${products.length} products`;
+  renderSummary(list);
+  const tableView = document.querySelector('input[name="view"]:checked').value === "table";
+  $("products").classList.toggle("d-none", tableView);
+  $("table").classList.toggle("d-none", !tableView);
+  if (tableView) return renderTable(list);
   $("products").innerHTML = list.map((p) => `
     <div class="col-md-6 col-lg-4">
       <div class="card h-100">
@@ -229,15 +309,37 @@ function showDetail(id) {
     <a href="${esc(p.url)}" target="_blank" rel="noopener">View on the ${esc(p.brand)} website</a>`;
   bootstrap.Modal.getOrCreateInstance($("detail")).show();
 }
-$("products").addEventListener("click", (e) => {
+$("table").addEventListener("click", (e) => {
+  const sortBtn = e.target.closest("button[data-sort]");
+  if (sortBtn) { $("sort").value = sortBtn.dataset.sort; return render(); }
+  const all = e.target.closest("button[data-collapse]");
+  if (all) {
+    collapsed.clear();
+    if (all.dataset.collapse === "all") document.querySelectorAll(".category-row").forEach((r) => collapsed.add(r.dataset.category));
+    return render();
+  }
+  const row = e.target.closest(".category-row");
+  if (row) {
+    const c = row.dataset.category;
+    collapsed.has(c) ? collapsed.delete(c) : collapsed.add(c);
+    render();
+  }
+});
+$("table").addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches(".category-row")) { e.preventDefault(); e.target.click(); }
+});
+for (const id of ["products", "table"]) $(id).addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-id]");
   if (btn) showDetail(btn.dataset.id);
 });
+document.querySelectorAll('input[name="view"]').forEach((el) => el.addEventListener("change", render));
 
 /* ---------- init ---------- */
 function setupControls() {
   const ages = [...new Set(products.map((p) => p.age).filter(Boolean))].sort((a, b) => ageValue({ age: a }) - ageValue({ age: b }));
   $("age").insertAdjacentHTML("beforeend", ages.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join(""));
+  const brands = [...new Set(products.map((p) => p.brand).filter(Boolean))].sort();
+  $("brand").insertAdjacentHTML("beforeend", brands.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join(""));
   const categories = [...new Set(products.map((p) => p.category).filter(Boolean))].sort();
   $("category").insertAdjacentHTML("beforeend", categories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join(""));
   $("sort").innerHTML =
@@ -250,8 +352,8 @@ function setupControls() {
       <input class="form-check-input" type="checkbox" id="al-${esc(a)}" value="${esc(a)}">
       <label class="form-check-label" for="al-${esc(a)}">${esc(titleCase(a))}</label>
     </div>`).join("") || `<span class="text-body-secondary">${NA}</span>`;
-  document.querySelectorAll("#search,#category,#age,#sort,#vegetarian,#vegan,#mayContain,#allergens input").forEach((el) =>
-    el.addEventListener(el.id === "search" ? "input" : "change", render));
+  document.querySelectorAll("#brand,#category,#age,#sort,#vegetarian,#vegan,#mayContain,#allergens input").forEach((el) =>
+    el.addEventListener("change", render));
 }
 
 fetch("products.json")
