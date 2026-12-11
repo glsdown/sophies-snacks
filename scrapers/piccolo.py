@@ -8,7 +8,7 @@ from bs4 import BeautifulSoup
 from tqdm import tqdm
 
 from scrapers.base import BaseScraper, NutritionalInformation
-from scrapers.helpers import format_number, parse_number
+from scrapers.helpers import normalise_allergen, format_number, parse_number
 
 logger = logging.getLogger(__name__)
 
@@ -242,7 +242,7 @@ class PiccoloScraper(BaseScraper):
     # Allergen names looked for in the underlined text, e.g. 'Organic Whole Milk Yoghurt (50%)'
     # -> 'milk'. Only a word the phrase itself states is used.
     ALLERGEN_WORDS = {
-        "milk": r"\bmilk\b",
+        "milk": r"\bmilk\b|\bcheese\b|\bcheddar\b|\bparmigiano\b",
         "wheat": r"\bwheat\b",
         "gluten": r"\bgluten\b",
         "egg": r"\beggs?\b",
@@ -262,7 +262,7 @@ class PiccoloScraper(BaseScraper):
         """
         'All allergens are underlined'. Each underlined phrase becomes the allergen names it
         states ('Organic Whole Milk Yoghurt (50%)' -> 'milk'); a phrase that states none is kept
-        word for word ('Organic Cheddar Cheese (2%)'). 'gluten free' does not state gluten, and
+        dropped (a phrase like 'Organic Bananas (35%)'). 'gluten free' does not state gluten, and
         text from 'May contain' on belongs to may_contain.
         """
         allergens: list[str] = []
@@ -270,9 +270,8 @@ class PiccoloScraper(BaseScraper):
             text = re.split(r"\bmay contain\b", text, flags=re.IGNORECASE)[0]
             text = re.sub(r"gluten[\s-]*free", "", text, flags=re.IGNORECASE)
             found = [n for n, pattern in cls.ALLERGEN_WORDS.items() if re.search(pattern, text, re.IGNORECASE)]
-            if not found:
-                verbatim = text.strip(" ,.;-(")
-                found = [verbatim] if verbatim else []
+            # An underlined phrase that states no allergen ('Organic Bananas (35%)') is dropped
+            found = [normalise_allergen(n) for n in found]
             allergens += [n for n in found if n not in allergens]
         return allergens
 
@@ -291,7 +290,9 @@ class PiccoloScraper(BaseScraper):
         if m:
             text = text[: m.start()] + text[m.end() :]
             stated = re.sub(r"^\s*(traces of)?", "", m.group(1), flags=re.IGNORECASE)
-            may_contain = [i.strip(" ,.") for i in re.split(r",|&|\band\b", stated) if i.strip(" ,.")]
+            # Piccolo prints 'peanuts nuts' for "peanuts and nuts"
+            stated = stated.replace("peanuts nuts", "peanuts, nuts")
+            may_contain = [n for i in re.split(r",|&|\band\b", stated) if (n := normalise_allergen(i))]
 
         items, depth, current = [], 0, ""
         for char in text:

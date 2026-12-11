@@ -355,8 +355,10 @@ class TheCollectiveScraper(BaseScraper):
             for span in p.find_all("span", style=re.compile(r"font-weight:\s*bold")):
                 text = span.get_text(strip=True)
                 # A bold flavour label ('Strawberry:') is not an allergen
-                if text and text.rstrip(": ") != label and text not in allergens:
-                    allergens.append(text)
+                if text and text.rstrip(": ") != label:
+                    name = normalise_allergen(text)
+                    if name and name not in allergens:
+                        allergens.append(name)
         return allergens
 
     @staticmethod

@@ -8,7 +8,7 @@ from bs4 import BeautifulSoup, Tag
 from tqdm import tqdm
 
 from scrapers.base import BaseScraper
-from scrapers.helpers import format_number, parse_number
+from scrapers.helpers import normalise_allergen, format_number, parse_number
 
 logger = logging.getLogger(__name__)
 
@@ -305,8 +305,8 @@ class OrganixScraper(BaseScraper):
 
         # De-duplicate, preserving order
         return (
-            list(dict.fromkeys(allergens)),
-            list(dict.fromkeys(may_contain)),
+            list(dict.fromkeys(filter(None, map(normalise_allergen, allergens)))),
+            list(dict.fromkeys(filter(None, map(normalise_allergen, may_contain)))),
             list(dict.fromkeys(warnings)),
             vegetarian,
             vegan,

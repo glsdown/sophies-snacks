@@ -10,7 +10,7 @@ from typing import Literal
 import msgspec
 from tqdm import tqdm
 
-from scrapers.helpers import parse_number
+from scrapers.helpers import consolidate_category, parse_number
 
 logger = logging.getLogger()
 
@@ -37,6 +37,8 @@ class NormalisedProduct(msgspec.Struct):
     description: str | None = None
     image_url: str | None = None
     category: str | None = None
+    # The brand's own name for the product range, before consolidation
+    range: str | None = None
     ingredients: list[str] = msgspec.field(default_factory=list)
     allergens: list[str] = msgspec.field(default_factory=list)
     may_contain: list[str] = msgspec.field(default_factory=list)
@@ -52,6 +54,15 @@ class NormalisedProduct(msgspec.Struct):
     # Which side was calculated from the other and the serving size, if any
     nutrition_calculated: Literal["per_serving", "per_100g"] | None = None
     scraped_at: str | None = None
+
+
+def apply_category(product: NormalisedProduct) -> NormalisedProduct:
+    """Keep the brand's own category as `range` and set the common category"""
+    product.range = product.category
+    product.category = consolidate_category(
+        product.brand, product.range, product.name
+    )
+    return product
 
 
 def fill_missing_nutrition(product: NormalisedProduct) -> NormalisedProduct:
@@ -146,6 +157,7 @@ class BaseScraper(ABC):
                 # Convert to the correct type
                 clean_product = msgspec.convert(clean_product, type=NormalisedProduct)
                 clean_product.scraped_at = scraped_at
+                apply_category(clean_product)
                 fill_missing_nutrition(clean_product)
                 final_list.append(clean_product)
             except Exception as e:

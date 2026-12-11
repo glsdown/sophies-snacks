@@ -59,6 +59,14 @@ def format_number(value: float) -> str:
 ALLERGEN_ALIASES = {
     "oat": "oats",
     "nut": "nuts",
+    "eggs": "egg",
+    "almond": "almonds",
+    "hazelnut": "hazelnuts",
+    "cashew": "cashews",
+    "soy": "soya",
+    "peanut": "peanuts",
+    "yoghurt": "milk",
+    "yogurt": "milk",
     "egg white": "egg",
     "egg whites": "egg",
 }
@@ -72,3 +80,77 @@ def normalise_allergen(text: str) -> str:
     text = re.sub(r"[^\w\s-]", "", text.lower())
     text = re.sub(r"\s+", " ", text).strip()
     return ALLERGEN_ALIASES.get(text, text)
+
+
+# Common categories, so products can be compared across brands.
+# A brand's own range name maps to a category; where it doesn't (or there is
+# no range), keywords in the product name are tried, in order. Otherwise None.
+_Y, _P, _M, _B, _PU = (
+    "Yoghurts",
+    "Pouches",
+    "Meals",
+    "Breakfast and cereals",
+    "Puddings",
+)
+_S, _BB = "Finger foods and snacks", "Bars and biscuits"
+
+RANGE_CATEGORIES = {
+    "Ella's Kitchen": {
+        "brekkie": _B, "baby rice": _B, "perfect puds": _PU,
+        "marvellous meals": _M, "mini meals": _M, "toddler meals": _M,
+        "single veggies": _P, "fruity blends": _P, "veggie blends": _P,
+        "single fruits": _P, "smoothie fruits": _P, "fruit + veg blend": _P,
+        "finger food": _S, "toddler snacks": _S, "kids snacks": _S,
+        "yogurts": _Y,
+    },
+    "Kiddylicious": {
+        "pouches": _P, "wafers": _BB, "cookie squares": _BB,
+        "soft biscotti": _BB, "fruity bakes": _BB,
+        "veggie straws": _S, "smoothie melts": _S, "munchy sticks": _S,
+        "crispy tiddlers": _S, "fruit wriggles": _S, "coconut rolls": _S,
+        "rice scoops": _S, "melty buttons": _S, "fruity drops": _S,
+        "melty tubes": _S, "rice crunchers": _S,
+    },
+    "Little Freddie": {
+        "home-style meals": _M, "greek style yoghurt": _Y,
+        "simply fruit": _P, "full of veg": _P, "omega-3": _P,
+    },
+    "Organix": {
+        "biscuits and savouries": _BB, "oaty bars, flapjacks and bites": _BB,
+        "puffs and rice cakes": _S, "fruit snacks": _S,
+    },
+    "Piccolo": {"pouches": _P},
+}
+# Whole brands in one category, except for the ranges listed above
+BRAND_CATEGORIES = {"Little Yeos": _Y, "The Collective": _Y}
+RANGE_OVERRIDES = {("The Collective", "pudstars"): _PU}
+
+NAME_KEYWORDS = [
+    (("melties", "crisplets", "puffs", "twirls", "squares", "crispy sticks",
+      "fruit sticks", "multigrain balls", "fruit hearts"), _S),
+    (("biscotti", "grain bar"), _BB),
+    (("yoghurt", "yogurt", "yog*rt"), _Y),
+    (("custard",), _PU),
+    (("brekkie", "porridge"), _B),
+    (("squeezy", "smoothie", "pouch"), _P),
+    (("pasta stars", "chicken dinner", "macaroni", "curry", "paella",
+      "beef", "chicken", "casserole", "bowl"), _M),
+]
+
+
+def consolidate_category(
+    brand: str | None, range_name: str | None, name: str | None
+) -> str | None:
+    """Map a brand's range name (or failing that, the product name) to a common category"""
+    key = (range_name or "").strip().lower()
+    if (brand, key) in RANGE_OVERRIDES:
+        return RANGE_OVERRIDES[(brand, key)]
+    if brand in BRAND_CATEGORIES:
+        return BRAND_CATEGORIES[brand]
+    if category := RANGE_CATEGORIES.get(brand, {}).get(key):
+        return category
+    lowered = (name or "").lower()
+    for keywords, category in NAME_KEYWORDS:
+        if any(k in lowered for k in keywords):
+            return category
+    return None

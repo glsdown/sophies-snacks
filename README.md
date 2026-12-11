@@ -263,10 +263,11 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
   - Where a The Collective popup is opened from several range pages, one product is kept: the tile whose label is part of the popup's title, otherwise the first range. Every range that listed it is kept in the raw data (`also_listed`).
   - The Collective multipacks list an ingredient list per flavour; all lists are kept in order, each starting with its flavour label (`Strawberry: Live yoghurt…`).
   - The Collective only gives per 100g, so `per_serving` is left empty, and a multipack (`6 X 42g`) has no serving size.
-- **Scrape date.** `BaseScraper.process()` stamps every normalised product with `scraped_at` (ISO date of the run). The site shows it on the card and in the details modal. Manual products have none.
+- **Scrape date.** `BaseScraper.process()` stamps every normalised product with `scraped_at` (ISO date of the run). The site shows it on the card and in the details modal. Manual products carry a hand-entered `scraped_at` (the day they were typed in), shown as "Entered".
 - **Calculated nutrition.** When a product has a serving size and only one of `per_100g` / `per_serving` has values, the other is calculated (`per_serving = per_100g × size / 100`, rounded to 2 dp) and `nutrition_calculated` records which side. A side with any value is never overwritten. The site marks calculated columns.
+- **Categories.** `category` is a common category so brands can be compared (Yoghurts, Pouches, Meals, Breakfast and cereals, Puddings, Finger foods and snacks, Bars and biscuits); the brand's own range name is kept in `range`. `consolidate_category()` in `helpers.py` maps by brand and range, then by keywords in the product name, else null. Mappings are tables in `helpers.py`. Manual products set both by hand (Pudstars: Puddings).
 - **Manual products.** The Collective's Pudstars buttons open the Super Spoonies popups, so there is no Pudstars data to scrape. They are entered by hand in `manual.json` from the Tesco product pages.
-  - Piccolo marks allergens by underlining whole ingredient phrases. Each is stored as the allergen names it states ('Organic Whole Milk Yoghurt (50%)' -> `milk`; 'gluten free' does not state gluten). A phrase that states none ('Organic Cheddar Cheese (2%)') is kept word for word.
+  - Piccolo marks allergens by underlining whole ingredient phrases. Each is stored as the allergen names it states ('Organic Whole Milk Yoghurt (50%)' -> `milk`; 'gluten free' does not state gluten). A phrase that states none ('Organic Bananas (35%)') is dropped. Cheese, cheddar and parmigiano state `milk`, and Piccolo's 'peanuts nuts' means `peanuts` and `nuts`.
   - A Piccolo product with no age tag but an age in its name ('... (3yrs+)') uses that age.
 - **Piccolo scope.** Babies and Kids "Browse All" pages are scraped (the Finger Foods category page is empty in the raw HTML). Products named "Multipack" are skipped. Accessories, clothing, bundles and a per-100ml product have no per-100g nutrition table, so they land in `data/errors/`. Piccolo's `/age/`, `/allergen/` and `/food-type/` pages are disallowed by robots.txt and are not crawled.
 - **Finish each step before starting the next.** Don't jump ahead.
@@ -276,8 +277,8 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
 
 ## Improvements
 
-- Consolidation of categories
-- Add de-duplication step (e.g. multipacks vs individual items)
 - Scoring per category
 - Easier to compare products e.g. tabulated
+- Add de-duplication step (e.g. multipacks vs individual items)
 - Improve formatting
+- Add brand summaries
