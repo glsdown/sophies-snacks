@@ -10,12 +10,15 @@ This repository holds code for an application to provide analysis of different b
 - [x] The Collective (https://www.thecollectivedairy.com/introducin-our-yogs) — Pudstars are hand-entered in `manual.json`
 - [x] Little Freddie (https://littlefreddie.com/products)
 - [x] Little Yeos (https://www.yeovalley.co.uk/our-food/little-yeos)
-- [ ] Mamia (https://www.aldi.co.uk/products/baby-toddler/baby-snacks-finger-food/k/1588161416978057002)
 - [x] Piccolo (https://www.mylittlepiccolo.com/product-category/babies/, plus Kids)
-- [ ] Heinz (https://heinztohome.co.uk/c/heinz-baby/baby-build-a-box/)
-- [ ] Sainsburys Little Ones (https://www.sainsburys.co.uk/groceries/browse/baby-and-toddler/baby-and-toddler-meals/c:1018695/brand:little%20ones,sainsbury%27s)
+- [x] Heinz (https://heinztohome.co.uk/c/heinz-baby/baby-build-a-box/)
+
+### Blocked
+
+- [ ] Mamia (https://www.aldi.co.uk/products/baby-toddler/baby-snacks-finger-food/k/1588161416978057002) — skipped for now: Aldi's product API returns 403 (blocked to scripts), and it isn't circumvented
+- [ ] Sainsburys Little Ones (https://www.sainsburys.co.uk/groceries/browse/baby-and-toddler/baby-and-toddler-meals/c:1018695/brand:little%20ones,sainsbury%27s) — not scrapable: the site returns 403 Access Denied to scripts (even `robots.txt`), and it isn't circumvented. Enter products by hand in `manual.json`
 - [ ] Hipp Organic (https://www.hipp.co.uk/shop/baby-foods) — skipped for now: the site is behind a Vercel security checkpoint (429)
-- [ ] Tesco Fred and Flo (https://www.tesco.com/shop/en-GB/browse/baby-and-toddler/baby-and-toddler-food/all?sortBy=relevance&facetsArgs=brands%3ATESCO%7C%7Cbrands%3AFRED+%26+FLO&count=24)
+- [ ] Tesco Fred and Flo (https://www.tesco.com/shop/en-GB/browse/baby-and-toddler/baby-and-toddler-food/all?sortBy=relevance&facetsArgs=brands%3ATESCO%7C%7Cbrands%3AFRED+%26+FLO&count=24) — not scrapable: the site returns 403 Access Denied to scripts (even `robots.txt`), and it isn't circumvented. Enter products by hand in `manual.json`
 
 ## Build Plan
 
@@ -38,6 +41,7 @@ baby-food-app/
 │   ├── kiddylicious.py
 │   ├── ellas_kitchen.py
 │   ├── piccolo.py
+│   ├── heinz.py            # reads the site's own GraphQL API (pages render in the browser)
 │   ├── little_freddie.py
 │   ├── little_yeos.py      # one request: the range page embeds all product data
 │   └── the_collective.py   # Wix site: needs Playwright (uses the installed Chrome)
@@ -255,6 +259,7 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
   - Ella's Kitchen "I may contain…" lines in the ingredients give `may_contain` (they are not ingredients).
   - Little Freddie only gives per 100g, so `per_serving` is left empty. Its serving size is the pack weight in the product image's filename (`..._130g_...`), null when the filename has none. Its age comes from the listing card's age tag, as product pages don't state it. The Weaning Bundle is skipped.
   - Little Yeos has no product pages: the URL is the range page plus the sub-range anchor, and a product listed in two sub-ranges is kept once (first). Multi-flavour entries are one product with one nutrition table; each flavour's ingredients are kept, starting with its label (`PEACH: Organic yogurt…`). Serving size is the single-unit weight ('6 X 45g' → 45), null where sizes differ. Age and fibre are null, and only per 100g is given.
+  - Heinz: only the multipack/tray listings carry ingredients and nutrition, so those are the products (named as listed, e.g. 'Pack of 6 x 100g'); single-item listings and bundles error or are skipped. Allergens come only from a 'Contains:' statement, `category` is null, and the serving size is the table's per-serving weight ('Per 3 Biscotti (15g)') or else the unit weight in the pack ('6 x 100g' → 100, with `per_serving` empty).
   - Where a The Collective popup is opened from several range pages, one product is kept: the tile whose label is part of the popup's title, otherwise the first range. Every range that listed it is kept in the raw data (`also_listed`).
   - The Collective multipacks list an ingredient list per flavour; all lists are kept in order, each starting with its flavour label (`Strawberry: Live yoghurt…`).
   - The Collective only gives per 100g, so `per_serving` is left empty, and a multipack (`6 X 42g`) has no serving size.

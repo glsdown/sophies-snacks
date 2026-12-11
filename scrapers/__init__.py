@@ -1,5 +1,6 @@
 from scrapers.base import NormalisedProduct
 from scrapers.ellas_kitchen import EllasKitchenScraper
+from scrapers.heinz import HeinzScraper
 from scrapers.kiddylicious import KiddyliciousScraper
 from scrapers.little_freddie import LittleFreddieScraper
 from scrapers.little_yeos import LittleYeosScraper
@@ -10,6 +11,7 @@ from scrapers.the_collective import TheCollectiveScraper
 __all__ = [
     # Scraper list
     EllasKitchenScraper,
+    HeinzScraper,
     KiddyliciousScraper,
     LittleFreddieScraper,
     LittleYeosScraper,
