@@ -8,6 +8,11 @@ output "distribution_id" {
   value       = aws_cloudfront_distribution.site.id
 }
 
+output "github_deploy_role_arn" {
+  description = "IAM role the GitHub Actions deploy workflow assumes"
+  value       = aws_iam_role.github_deploy.arn
+}
+
 output "site_url" {
   value = "https://${var.domain_name}"
 }

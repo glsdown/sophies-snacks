@@ -141,6 +141,21 @@ After running the pipeline (or changing `site/index.html`):
 
 This syncs `site/` to the S3 bucket (deleting files that are no longer in `site/`, and skipping `.DS_Store` and `.zip` files) and invalidates `/index.html` and `/products.json` in CloudFront, so changes show within a minute or so. It reads the bucket and distribution from the Terraform outputs, or from the `BUCKET` and `DISTRIBUTION_ID` environment variables if set, which lets it run from a machine without the Terraform state.
 
+#### Automatic deploy (GitHub Actions)
+
+`.github/workflows/deploy.yml` runs `./deploy.sh` on every push to `main` (and manually via "Run workflow"). It deploys whatever is committed in `site/`, so run the pipeline and commit `site/products.json` first.
+
+It authenticates with GitHub OIDC, so no AWS keys are stored. `terraform/github_actions.tf` creates an IAM role that only the `main` branch of `github_repository` can assume, limited to syncing the bucket and invalidating the distribution. If the AWS account already has a GitHub OIDC provider, set `create_github_oidc_provider = false` in `terraform.tfvars`. After `terraform apply`, add these as repository **variables** (Settings > Secrets and variables > Actions > Variables). None are secret:
+
+| Variable | Value |
+|----------|-------|
+| `AWS_ROLE_ARN` | `terraform output -raw github_deploy_role_arn` |
+| `AWS_REGION` | Bucket region (`eu-west-2` by default) |
+| `S3_SITE_BUCKET` | `terraform output -raw bucket_name` |
+| `DISTRIBUTION_ID` | `terraform output -raw distribution_id` |
+
+`S3_SITE_BUCKET` and `DISTRIBUTION_ID` are needed because CI has no Terraform state.
+
 A typical data refresh is: `python3 orchestrator.py`, check `data/errors/` and `data/dedupe_report.json`, look at the site locally, then `./deploy.sh`.
 
 ---
