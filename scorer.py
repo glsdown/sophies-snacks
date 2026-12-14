@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from pathlib import Path
 
 logger = logging.getLogger()
@@ -41,6 +42,53 @@ def score_field(values: list[float | None], better: str) -> list[int | None]:
     return scores
 
 
+_FLAVOUR_LABEL = re.compile(r"^[^:,()]{1,60}:\s")
+
+
+def _count_pieces(text: str) -> int:
+    """Pieces split on commas that are not inside brackets, ignoring empty ones"""
+    depth, current, pieces = 0, "", 0
+    for ch in text + ",":
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth = max(0, depth - 1)
+        if ch == "," and depth == 0:
+            pieces += bool(current.strip())
+            current = ""
+        else:
+            current += ch
+    return pieces
+
+
+def count_ingredients(ingredients: list[str]) -> tuple[int | None, bool]:
+    """
+    Returns (number of ingredients, whether it is per flavour).
+    Commas inside brackets don't count. A product listing several flavours
+    ("PEACH: ...", "APRICOT: ...") is counted per flavour, using the longest list.
+    Returns (None, False) when there is no list, or the text is a paragraph
+    rather than a list of ingredients.
+    """
+    if not ingredients:
+        return None, False
+    for text in ingredients:
+        if (
+            ("," not in text and re.search(r"\.\s+[A-Z]", text))
+            or re.search(r"ingredients are suitable|government advises", text, re.I)
+        ):
+            return None, False
+    multi = bool(_FLAVOUR_LABEL.match(ingredients[0]))
+    lists: list[list[str]] = []
+    for text in ingredients:
+        if multi and _FLAVOUR_LABEL.match(text):
+            lists.append([])
+        if not lists:
+            lists.append([])
+        lists[-1].append(_FLAVOUR_LABEL.sub("", text) if multi else text)
+    counts = [sum(_count_pieces(t) for t in items) for items in lists]
+    return max(counts), len(lists) > 1
+
+
 def add_scores() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     data_folder = Path(__file__).parent / "data"
@@ -57,6 +105,11 @@ def add_scores() -> None:
             logger.warning(f"Not enough data to score {field}")
         for product, score in zip(products, scores):
             product.setdefault("scores", {})[field] = score
+
+    for product in products:
+        count, per_flavour = count_ingredients(product.get("ingredients") or [])
+        product["ingredient_count"] = count
+        product["ingredients_per_flavour"] = per_flavour
 
     # Second level: scores among the products in the same category
     by_category: dict[str, list[dict]] = {}

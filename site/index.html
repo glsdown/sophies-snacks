@@ -1,395 +1,855 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sophie's Snacks</title>
-  <link rel="icon" href="images/sophies-snacks-face-favicon.ico" sizes="any">
-  <link rel="icon" type="image/png" href="images/sophies-snacks-favicon.png">
-  <link id="theme-css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/flatly/bootstrap.min.css">
-  <style>
-    /* White text on the orange/yellow score badges is hard to read in both themes */
-    .badge.text-bg-warning { color: #212529 !important; }
-    /* Star rating: score is 1-10, so each star is worth 2 and a half star is 1 */
-    .stars { display: inline-block; font-size: 1.1rem; letter-spacing: 1px; line-height: 1; white-space: nowrap;
-      background: linear-gradient(90deg, var(--c) var(--fill), var(--bs-gray-400) var(--fill));
-      -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .stars::before { content: "★★★★★"; }
-    /* Buttons readable in both themes (outline-primary is dark blue on dark in Darkly) */
-    .btn-neutral { color: var(--bs-body-color); background: transparent; border: 1px solid var(--bs-body-color); }
-    .btn-neutral:hover, .btn-neutral:focus-visible { color: var(--bs-body-color); background: rgba(128, 128, 128, .25); border-color: var(--bs-body-color); }
-    .btn-check:checked + .btn-neutral { color: #fff; background: var(--bs-primary); border-color: var(--bs-primary); }
-    .filters-aside { top: 1rem; }
-    .filters-panel { max-height: calc(100vh - 2rem); overflow-y: auto; }
-    .allergen-list { columns: 2; column-gap: 1rem; }
-    .allergen-list .form-check { break-inside: avoid; }
-    .category-row { cursor: pointer; user-select: none; }
-    .score-table { width: 100%; }
-    .score-table .stars { font-size: .95rem; letter-spacing: 0; }
-    .score-table td, .score-table th { padding: .1rem .35rem; vertical-align: middle; font-weight: normal; }
-  </style>
-</head>
-<body>
-<nav class="navbar border-bottom py-2">
-  <div class="container">
-    <span class="navbar-brand text-body mb-0 h1">Sophie's Snacks</span>
-    <div class="form-check form-switch mb-0">
-      <input class="form-check-input" type="checkbox" role="switch" id="theme-switch">
-      <label class="form-check-label" for="theme-switch">Dark theme</label>
-    </div>
-  </div>
-</nav>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sophie's Snacks</title>
+    <link
+      rel="icon"
+      href="images/sophies-snacks-face-favicon.ico"
+      sizes="any"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      href="images/sophies-snacks-favicon.png"
+    />
+    <link
+      id="theme-css"
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/flatly/bootstrap.min.css"
+    />
+    <style>
+      /* White text on the orange/yellow score badges is hard to read in both themes */
+      .badge.text-bg-warning {
+        color: #212529 !important;
+      }
+      /* Star rating: score is 1-10, so each star is worth 2 and a half star is 1 */
+      .stars {
+        display: inline-block;
+        font-size: 1.1rem;
+        letter-spacing: 1px;
+        line-height: 1;
+        white-space: nowrap;
+        background: linear-gradient(
+          90deg,
+          var(--c) var(--fill),
+          var(--bs-gray-400) var(--fill)
+        );
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .stars::before {
+        content: "★★★★★";
+      }
+      /* Buttons readable in both themes (outline-primary is dark blue on dark in Darkly) */
+      .btn-neutral {
+        color: var(--bs-body-color);
+        background: transparent;
+        border: 1px solid var(--bs-body-color);
+      }
+      .btn-neutral:hover,
+      .btn-neutral:focus-visible {
+        color: var(--bs-body-color);
+        background: rgba(128, 128, 128, 0.25);
+        border-color: var(--bs-body-color);
+      }
+      .btn-check:checked + .btn-neutral {
+        color: #fff;
+        background: var(--bs-primary);
+        border-color: var(--bs-primary);
+      }
+      .filters-aside {
+        top: 1rem;
+      }
+      .filters-panel {
+        max-height: calc(100vh - 2rem);
+        overflow-y: auto;
+      }
+      .allergen-list {
+        columns: 2;
+        column-gap: 1rem;
+      }
+      .allergen-list .form-check {
+        break-inside: avoid;
+      }
+      .category-row {
+        cursor: pointer;
+        user-select: none;
+      }
+      .score-table {
+        width: 100%;
+      }
+      .score-table .stars {
+        font-size: 0.95rem;
+        letter-spacing: 0;
+      }
+      /* a vertical bar between the three parts of the star key, when they sit side by side */
+    @media (min-width: 768px) { .key-divider { border-left: 1px solid var(--bs-border-color); padding-left: 1rem; } }
+    #results-header { position: sticky; top: 0; z-index: 5; background: var(--bs-body-bg); padding: .5rem 0; }
+    .compare-table th, .compare-table td { vertical-align: middle; text-align: center; }
+    .compare-table th:first-child, .compare-table td:first-child { text-align: left; }
+    .compare-col { min-width: 8rem; }
+    @media (min-width: 576px) { .compare-col { min-width: 10rem; } }
+    .hero-img { height: 130px; }
+    @media (min-width: 768px) { .hero-img { height: 240px; } }
+    /* Phones: the table drops the Brand and Age columns (shown under the name instead) so it fits */
+    @media (max-width: 575.98px) {
+      #table .stars { font-size: .62rem; letter-spacing: 0; }
+      #table td .small { font-size: .7rem; }
+      #table tbody td:nth-child(3) { width: 6rem; word-break: break-word; }
+      #table th, #table td { padding-left: .25rem; padding-right: .25rem; }
+      #table thead .btn { font-size: .8rem; }
+    }
+    /* Comparison: keep the row labels in view while the products scroll sideways */
+    .compare-table th:first-child:not([colspan]), .compare-table td:first-child {
+      position: sticky; left: 0; z-index: 1; background: var(--bs-body-bg); min-width: 6.5rem;
+    }
+    .compare-table tr.score-group td:first-child { background: var(--bs-body-bg); }
+    .score-group {
+        background: rgba(128, 128, 128, 0.15);
+      }
+      .score-table td,
+      .score-table th {
+        padding: 0.1rem 0.35rem;
+        vertical-align: middle;
+        font-weight: normal;
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="navbar border-bottom py-2">
+      <div class="container">
+        <span class="navbar-brand text-body mb-0 h1">Sophie's Snacks</span>
+        <div class="d-flex align-items-center gap-3">
+          <div class="form-check form-switch mb-0">
+            <input
+              class="form-check-input"
+              type="checkbox"
+              role="switch"
+              id="theme-switch"
+            />
+            <label class="form-check-label" for="theme-switch"
+              >Dark theme</label
+            >
+          </div>
+          <a
+            href="https://github.com/glsdown/sophies-snacks"
+            class="text-body d-inline-flex"
+            target="_blank"
+            rel="noopener"
+            aria-label="Sophie's Snacks on GitHub"
+            title="View the code on GitHub"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="26"
+              height="26"
+              viewBox="0 0 16 16"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+              />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </nav>
 
-<header class="container py-4">
-  <div class="row align-items-center g-4">
-    <div class="col-auto">
-      <img src="images/sophies-snacks-logo.png" alt="Sophie's Snacks" class="d-block mx-auto" style="height: 240px">
-    </div>
-    <div class="col">
-      <h2 class="h3">Compare baby and toddler snacks, side by side</h2>
-      <p class="mb-2">
-        We've gathered the nutrition and ingredients for snacks from popular baby food brands, so
-        you can see at a glance which ones are lower in sugar and salt, and higher in fibre.
-      </p>
-      <ul class="mb-2">
-        <li><strong>Stars show how a snack compares.</strong> Sugar, salt, saturated fat ("saturates") and fibre each get up to 5 stars, and more stars is better. A snack is scored against all the others here, and against others of the same type, such as yoghurts or pouches.</li>
-        <li><strong>Narrow it down</strong> using the filters: pick a type, a brand or your baby's age, or leave out anything they're allergic to.</li>
-        <li><strong>Switch to the table</strong> to compare a whole type of snack in one list.</li>
-      </ul>
-      <p class="small text-body-secondary mb-0">
-        Everything comes from the brands' own websites. Where a brand doesn't say, you'll see "N/A".
-        Always check the packaging before feeding, especially if your child has allergies.
-      </p>
-    </div>
-  </div>
-</header>
-
-<main class="container pb-5">
-  <div class="mb-4">
-    <button class="btn btn-neutral w-100 text-start d-flex justify-content-between" type="button" data-bs-toggle="collapse" data-bs-target="#summary" aria-expanded="false" aria-controls="summary">
-      <span>Average score by brand</span><span aria-hidden="true">▾</span>
-    </button>
-    <div id="summary" class="collapse mt-2"></div>
-  </div>
-  <button class="btn btn-neutral d-lg-none w-100 mb-3" type="button" data-bs-toggle="collapse" data-bs-target="#filters" aria-expanded="false" aria-controls="filters">Show filters</button>
-  <div class="row g-4">
-    <aside id="sidebar" class="col-lg-3 align-self-start sticky-lg-top filters-aside">
-      <div class="collapse d-lg-block" id="filters">
-        <div class="card card-body filters-panel">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <h2 class="h5 mb-0">Filters</h2>
-            <button id="sidebar-hide" class="btn btn-neutral btn-sm d-none d-lg-inline-block" type="button" aria-controls="sidebar" aria-expanded="true">Hide filters</button>
-          </div>
-          <button id="clear-filters" class="btn btn-neutral btn-sm w-100 mb-2" type="button">Clear filters</button>
-          <div class="mb-2">
-            <label class="form-label small mb-1" for="category">Category</label>
-            <select id="category" class="form-select form-select-sm"><option value="">All categories</option></select>
-          </div>
-          <div class="mb-2">
-            <label class="form-label small mb-1" for="brand-button">Brand</label>
-            <div class="dropdown" id="brand">
-              <button id="brand-button" class="form-select form-select-sm text-start" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">All brands</button>
-              <div id="brand-menu" class="dropdown-menu w-100 p-2"></div>
-            </div>
-          </div>
-          <div class="mb-2">
-            <label class="form-label small mb-1" for="age">Age</label>
-            <select id="age" class="form-select form-select-sm"><option value="">Any age</option></select>
-          </div>
-          <div class="mb-2">
-            <label class="form-label small mb-1" for="sort">Sort by</label>
-            <select id="sort" class="form-select form-select-sm"></select>
-          </div>
-
-          <hr class="my-2">
-
-          <div class="fw-semibold small mb-1">Suitable for</div>
-          <div class="form-check">
-            <input class="form-check-input" type="checkbox" id="vegetarian">
-            <label class="form-check-label" for="vegetarian">Vegetarian</label>
-          </div>
-          <div class="form-check mb-1">
-            <input class="form-check-input" type="checkbox" id="vegan">
-            <label class="form-check-label" for="vegan">Vegan</label>
-          </div>
-
-          <hr class="my-2">
-
-          <div class="fw-semibold small mb-1">Leave out anything containing</div>
-          <div id="allergens" class="allergen-list mb-2"></div>
-          <div class="form-check small mb-2">
-            <input class="form-check-input" type="checkbox" id="mayContain">
-            <label class="form-check-label" for="mayContain">Also leave out products that <em>may contain</em> these</label>
-          </div>
-          <p class="small text-body-secondary mt-2 mb-0 ps-2 border-start border-4 border-warning" role="note">
-            Whilst every effort has been taken to retrieve allergens from the ingredients lists,
-            please verify them on the source product page before relying on this filter.
+    <header class="container py-4">
+      <div class="row align-items-center g-4">
+        <div class="col-12 col-md-auto">
+          <img
+            src="images/sophies-snacks-logo.png"
+            alt="Sophie's Snacks"
+            class="d-block mx-auto hero-img"
+          />
+        </div>
+        <div class="col-12 col-md">
+          <h2 class="h3">Compare baby and toddler snacks, side by side</h2>
+          <p class="mb-2">
+            We've gathered the nutrition and ingredients for snacks from popular
+            baby food brands, so you can see at a glance which ones are lower in
+            sugar and salt, and higher in fibre.
+          </p>
+          <details id="how" class="mb-2">
+          <summary class="fw-semibold mb-1">How it works</summary>
+          <ul class="mb-2">
+            <li>
+              <strong>Stars show how a snack compares.</strong> Sugar, salt,
+              saturated fat ("saturates") and fibre each get up to 5 stars, and
+              more stars is better. A snack is scored against all the others
+              here, and against others of the same type, such as yoghurts or
+              pouches.
+            </li>
+            <li>
+              <strong>Narrow it down</strong> using the filters: pick a type, a
+              brand or your baby's age, or leave out anything they're allergic
+              to.
+            </li>
+            <li>
+              <strong>Switch to the table</strong> to compare a whole type of
+              snack in one list.
+            </li>
+          </ul>
+          </details>
+          <p class="small text-body-secondary mb-0">
+            Everything comes from the brands' own websites. Where a brand
+            doesn't say, you'll see "N/A". Always check the packaging before
+            feeding, especially if your child has allergies.
           </p>
         </div>
       </div>
-    </aside>
+    </header>
 
-    <div id="results" class="col-lg-9">
-      <ul class="nav nav-tabs mb-3" id="view-tabs" role="tablist">
-        <li class="nav-item" role="presentation"><button class="nav-link active fw-semibold" type="button" role="tab" data-view="cards" aria-selected="true">Cards</button></li>
-        <li class="nav-item" role="presentation"><button class="nav-link fw-semibold" type="button" role="tab" data-view="table" aria-selected="false">Table by category</button></li>
-      </ul>
-      <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
-    <div class="d-flex align-items-center gap-3">
-      <button id="sidebar-show" class="btn btn-neutral btn-sm d-none" type="button" aria-controls="sidebar" aria-expanded="false">Show filters</button>
-      <p id="count" class="text-body-secondary mb-0"></p>
-    </div>
-  </div>
-  <div id="error" class="alert alert-danger d-none"></div>
-  <div id="products" class="row g-3"></div>
-  <div id="table" class="table-responsive d-none"></div>
-
-    </div>
-  </div>
-</main>
-
-<div class="modal fade" id="detail" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-scrollable">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="detail-title"></h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    <main class="container pb-5">
+      <div class="mb-4">
+        <button
+          class="btn btn-neutral w-100 text-start d-flex justify-content-between"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#summary"
+          aria-expanded="false"
+          aria-controls="summary"
+        >
+          <span>Average score by brand</span><span aria-hidden="true">▾</span>
+        </button>
+        <div id="summary" class="collapse mt-2"></div>
       </div>
-      <div class="modal-body" id="detail-body"></div>
+      <button
+        class="btn btn-neutral d-lg-none w-100 mb-3"
+        type="button"
+        data-bs-toggle="collapse"
+        data-bs-target="#filters"
+        aria-expanded="false"
+        aria-controls="filters"
+      >
+        Show filters
+      </button>
+      <div class="row g-4">
+        <aside
+          id="sidebar"
+          class="col-lg-3 align-self-start sticky-lg-top filters-aside"
+        >
+          <div class="collapse d-lg-block" id="filters">
+            <div class="card card-body filters-panel">
+              <div
+                class="d-flex justify-content-between align-items-center mb-2"
+              >
+                <h2 class="h5 mb-0">Filters</h2>
+                <button
+                  id="sidebar-hide"
+                  class="btn btn-neutral btn-sm d-none d-lg-inline-block"
+                  type="button"
+                  aria-controls="sidebar"
+                  aria-expanded="true"
+                >
+                  Hide filters
+                </button>
+              </div>
+              <button
+                id="clear-filters"
+                class="btn btn-neutral btn-sm w-100 mb-2"
+                type="button"
+              >
+                Clear filters
+              </button>
+              <div class="mb-2">
+                <label class="form-label small mb-1" for="search">Search</label>
+                <input id="search" type="search" class="form-control form-control-sm" placeholder="Name, brand or ingredient" autocomplete="off">
+              </div>
+              <div class="mb-2">
+                <label class="form-label small mb-1" for="category"
+                  >Category</label
+                >
+                <select id="category" class="form-select form-select-sm">
+                  <option value="">All categories</option>
+                </select>
+              </div>
+              <div class="mb-2">
+                <label class="form-label small mb-1" for="brand-button"
+                  >Brand</label
+                >
+                <div class="dropdown" id="brand">
+                  <button
+                    id="brand-button"
+                    class="form-select form-select-sm text-start"
+                    type="button"
+                    data-bs-toggle="dropdown"
+                    data-bs-auto-close="outside"
+                    aria-expanded="false"
+                  >
+                    All brands
+                  </button>
+                  <div id="brand-menu" class="dropdown-menu w-100 p-2"></div>
+                </div>
+              </div>
+              <div class="mb-2">
+                <label class="form-label small mb-1" for="age">Age</label>
+                <select id="age" class="form-select form-select-sm">
+                  <option value="">Any age</option>
+                </select>
+              </div>
+              <div class="mb-2">
+                <label class="form-label small mb-1" for="sort">Sort by</label>
+                <select id="sort" class="form-select form-select-sm"></select>
+              </div>
+
+              <hr class="my-2" />
+
+              <div class="fw-semibold small mb-1">Suitable for</div>
+              <div class="form-check">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="vegetarian"
+                />
+                <label class="form-check-label" for="vegetarian"
+                  >Vegetarian</label
+                >
+              </div>
+              <div class="form-check mb-1">
+                <input class="form-check-input" type="checkbox" id="vegan" />
+                <label class="form-check-label" for="vegan">Vegan</label>
+              </div>
+
+              <hr class="my-2" />
+
+              <div class="fw-semibold small mb-1">
+                Leave out anything containing
+              </div>
+              <div id="allergens" class="allergen-list mb-2"></div>
+              <div class="form-check small mb-2">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="mayContain"
+                />
+                <label class="form-check-label" for="mayContain"
+                  >Also leave out products that
+                  <em>may contain</em> these</label
+                >
+              </div>
+              <p
+                class="small text-body-secondary mt-2 mb-0 ps-2 border-start border-4 border-warning"
+                role="note"
+              >
+                Whilst every effort has been taken to retrieve allergens from
+                the ingredients lists, please verify them on the source product
+                page before relying on this filter.
+              </p>
+            </div>
+          </div>
+        </aside>
+
+        <div id="results" class="col-lg-9">
+          <div class="d-flex flex-wrap align-items-center gap-3 small mb-3" id="star-key">
+        <div class="text-center lh-sm">
+          <div><span class="stars" style="--fill:100%;--c:var(--bs-success)" aria-hidden="true"></span></div>
+          <strong>5 stars is best</strong>
+        </div>
+        <div class="text-center lh-sm key-divider">
+          <div><span class="stars" style="--fill:20%;--c:var(--bs-danger)" aria-hidden="true"></span></div>
+          <strong>1 star is worst</strong>
+        </div>
+        <p class="text-body-secondary mb-0 flex-grow-1 key-divider" style="flex-basis: 20rem">For sugar, salt and saturates, more stars means less of it. For fibre, more stars means more. Each snack has two ratings: against all snacks, and against its own category.</p>
+      </div>
+          <ul class="nav nav-tabs mb-3" id="view-tabs" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button
+                class="nav-link active fw-semibold"
+                type="button"
+                role="tab"
+                data-view="cards"
+                aria-selected="true"
+              >
+                Cards
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button
+                class="nav-link fw-semibold"
+                type="button"
+                role="tab"
+                data-view="table"
+                aria-selected="false"
+              >
+                Table by category
+              </button>
+            </li>
+          </ul>
+          <div
+            id="results-header"
+            class="d-flex flex-wrap justify-content-between align-items-center mb-2"
+          >
+            <div class="d-flex align-items-center gap-3">
+              <button
+                id="sidebar-show"
+                class="btn btn-neutral btn-sm d-none"
+                type="button"
+                aria-controls="sidebar"
+                aria-expanded="false"
+              >
+                Show filters
+              </button>
+              <p id="count" class="text-body-secondary mb-0"></p>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <button id="compare-clear" class="btn btn-link btn-sm d-none" type="button">Clear selection</button>
+              <button id="compare-open" class="btn btn-primary btn-sm" type="button" disabled title="Tick 2 to 6 products to compare">Compare (0)</button>
+            </div>
+          </div>
+          <div id="error" class="alert alert-danger d-none"></div>
+          <div id="products" class="row g-3"></div>
+          <div id="table" class="table-responsive d-none"></div>
+        </div>
+      </div>
+    </main>
+
+    <div class="modal fade" id="compare" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">Compare products</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body" id="compare-body"></div>
+        </div>
+      </div>
     </div>
-  </div>
-</div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script>
-const THEMES = {
-  flatly: "https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/flatly/bootstrap.min.css",
-  darkly: "https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/darkly/bootstrap.min.css",
-};
-const SCORES = { sugar: "Sugar", salt: "Salt", saturates: "Saturates", fibre: "Fibre" };
-const PLACEHOLDER = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="100%" height="100%" fill="#ccc"/><text x="50%" y="50%" fill="#666" font-family="sans-serif" font-size="20" text-anchor="middle">No image</text></svg>');
-const NUTRIENTS = [
-  ["kcal", "Energy", "kcal"], ["fat", "Fat", "g"], ["saturates", "of which saturates", "g"],
-  ["carbohydrates", "Carbohydrates", "g"], ["sugar", "of which sugars", "g"],
-  ["fibre", "Fibre", "g"], ["protein", "Protein", "g"], ["salt", "Salt", "g"],
-];
-const scoreColour = (s) => (s >= 8 ? "var(--bs-success)" : s >= 6 ? "var(--bs-info)" : s >= 4 ? "var(--bs-warning)" : "var(--bs-danger)");
-const NA = "N/A";
+    <div class="modal fade" id="detail" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="detail-title"></h5>
+            <button
+              type="button"
+              class="btn-close"
+              data-bs-dismiss="modal"
+              aria-label="Close"
+            ></button>
+          </div>
+          <div class="modal-body" id="detail-body"></div>
+        </div>
+      </div>
+    </div>
 
-let products = [];
-const $ = (id) => document.getElementById(id);
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      const THEMES = {
+        flatly:
+          "https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/flatly/bootstrap.min.css",
+        darkly:
+          "https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/darkly/bootstrap.min.css",
+      };
+      const SCORES = {
+        sugar: "Sugar",
+        salt: "Salt",
+        saturates: "Saturates",
+        fibre: "Fibre",
+      };
+      const PLACEHOLDER =
+        "data:image/svg+xml," +
+        encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="100%" height="100%" fill="#ccc"/><text x="50%" y="50%" fill="#666" font-family="sans-serif" font-size="20" text-anchor="middle">No image</text></svg>',
+        );
+      const NUTRIENTS = [
+        ["kcal", "Energy", "kcal"],
+        ["fat", "Fat", "g"],
+        ["saturates", "of which saturates", "g"],
+        ["carbohydrates", "Carbohydrates", "g"],
+        ["sugar", "of which sugars", "g"],
+        ["fibre", "Fibre", "g"],
+        ["protein", "Protein", "g"],
+        ["salt", "Salt", "g"],
+      ];
+      const scoreColour = (s) =>
+        s >= 8
+          ? "var(--bs-success)"
+          : s >= 6
+            ? "var(--bs-info)"
+            : s >= 4
+              ? "var(--bs-warning)"
+              : "var(--bs-danger)";
+      const NA = "N/A";
 
-/* ---------- brand multi-select (a product matches any ticked brand) ---------- */
-const selectedBrands = () => [...document.querySelectorAll("#brand-menu input:checked")].map((i) => i.value);
-function updateBrandLabel() {
-  const b = selectedBrands();
-  $("brand-button").textContent = b.length === 0 ? "All brands" : b.length <= 2 ? b.join(", ") : `${b.length} brands`;
-}
+      let products = [];
+      const $ = (id) => document.getElementById(id);
 
-$("brand-menu").addEventListener("click", (e) => {
-  const btn = e.target.closest("button[data-brands]");
-  if (!btn) return;
-  document.querySelectorAll("#brand-menu input").forEach((i) => { i.checked = btn.dataset.brands === "all"; });
-  updateBrandLabel();
-  render();
-});
+      /* ---------- brand multi-select (a product matches any ticked brand) ---------- */
+      const selectedBrands = () =>
+        [...document.querySelectorAll("#brand-menu input:checked")].map(
+          (i) => i.value,
+        );
+      function updateBrandLabel() {
+        const b = selectedBrands();
+        $("brand-button").textContent =
+          b.length === 0
+            ? "All brands"
+            : b.length <= 2
+              ? b.join(", ")
+              : `${b.length} brands`;
+      }
 
-function clearFilters() {
-  for (const id of ["category", "age"]) $(id).value = "";
-  $("sort").value = DEFAULT_SORT;
-  for (const id of ["vegetarian", "vegan", "mayContain"]) $(id).checked = false;
-  document.querySelectorAll("#allergens input, #brand-menu input").forEach((i) => { i.checked = false; });
-  updateBrandLabel();
-  render();
-}
-$("clear-filters").addEventListener("click", clearFilters);
+      $("brand-menu").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-brands]");
+        if (!btn) return;
+        document.querySelectorAll("#brand-menu input").forEach((i) => {
+          i.checked = btn.dataset.brands === "all";
+        });
+        updateBrandLabel();
+        render();
+      });
 
-/* ---------- filters in the URL (so a refresh or shared link restores them) ---------- */
-const DEFAULT_SORT = "sugar";
-const viewName = () => document.querySelector("#view-tabs .active").dataset.view;
+      function clearFilters() {
+        for (const id of ["category", "age", "search"]) $(id).value = "";
+        $("sort").value = DEFAULT_SORT;
+        for (const id of ["vegetarian", "vegan", "mayContain"])
+          $(id).checked = false;
+        document
+          .querySelectorAll("#allergens input, #brand-menu input")
+          .forEach((i) => {
+            i.checked = false;
+          });
+        updateBrandLabel();
+        render();
+      }
+      $("clear-filters").addEventListener("click", clearFilters);
 
-function writeParams() {
-  const q = new URLSearchParams();
-  for (const id of ["category", "age"]) if ($(id).value) q.set(id, $(id).value);
-  for (const b of selectedBrands()) q.append("brand", b);
-  if ($("sort").value !== DEFAULT_SORT) q.set("sort", $("sort").value);
-  if ($("vegetarian").checked) q.set("vegetarian", "1");
-  if ($("vegan").checked) q.set("vegan", "1");
-  if ($("mayContain").checked) q.set("maycontain", "1");
-  const excluded = [...document.querySelectorAll("#allergens input:checked")].map((i) => i.value);
-  if (excluded.length) q.set("exclude", excluded.join(","));
-  if (viewName() !== "cards") q.set("view", viewName());
-  const qs = q.toString();
-  history.replaceState(null, "", location.pathname + (qs ? "?" + qs : ""));
-}
+      /* ---------- filters in the URL (so a refresh or shared link restores them) ---------- */
+      const DEFAULT_SORT = "sugar";
+      const viewName = () =>
+        document.querySelector("#view-tabs .active").dataset.view;
 
-function readParams() {
-  const q = new URLSearchParams(location.search);
-  for (const id of ["category", "age", "sort"]) if (q.has(id)) $(id).value = q.get(id);
-  const brands = q.getAll("brand");
-  document.querySelectorAll("#brand-menu input").forEach((i) => { i.checked = brands.includes(i.value); });
-  updateBrandLabel();
-  $("vegetarian").checked = q.has("vegetarian");
-  $("vegan").checked = q.has("vegan");
-  $("mayContain").checked = q.has("maycontain");
-  const excluded = (q.get("exclude") || "").split(",");
-  document.querySelectorAll("#allergens input").forEach((i) => { i.checked = excluded.includes(i.value); });
-  if (q.get("view") === "table") document.querySelector('#view-tabs [data-view="table"]').click();
-}
+      function writeParams() {
+        const q = new URLSearchParams();
+        for (const id of ["category", "age"])
+          if ($(id).value) q.set(id, $(id).value);
+        if ($("search").value.trim()) q.set("q", $("search").value.trim());
+        for (const b of selectedBrands()) q.append("brand", b);
+        if ($("sort").value !== DEFAULT_SORT) q.set("sort", $("sort").value);
+        if ($("vegetarian").checked) q.set("vegetarian", "1");
+        if ($("vegan").checked) q.set("vegan", "1");
+        if ($("mayContain").checked) q.set("maycontain", "1");
+        const excluded = [
+          ...document.querySelectorAll("#allergens input:checked"),
+        ].map((i) => i.value);
+        if (excluded.length) q.set("exclude", excluded.join(","));
+        if (viewName() !== "cards") q.set("view", viewName());
+        const qs = q.toString();
+        history.replaceState(
+          null,
+          "",
+          location.pathname + (qs ? "?" + qs : ""),
+        );
+      }
 
-/* ---------- sidebar ---------- */
-function setSidebar(open) {
-  $("sidebar").classList.toggle("d-lg-none", !open);
-  $("results").classList.toggle("col-lg-9", open);
-  $("results").classList.toggle("col-lg-12", !open);
-  // the "Show filters" button is only needed (and only on wide screens) while the sidebar is hidden
-  $("sidebar-show").classList.toggle("d-none", open);
-  $("sidebar-show").classList.toggle("d-lg-inline-block", !open);
-  localStorage.setItem("sidebar", open ? "open" : "closed");
-}
-$("sidebar-hide").addEventListener("click", () => setSidebar(false));
-$("sidebar-show").addEventListener("click", () => setSidebar(true));
-setSidebar(localStorage.getItem("sidebar") !== "closed");
+      function readParams() {
+        const q = new URLSearchParams(location.search);
+        for (const id of ["category", "age", "sort"])
+          if (q.has(id)) $(id).value = q.get(id);
+        $("search").value = q.get("q") || "";
+        const brands = q.getAll("brand");
+        document.querySelectorAll("#brand-menu input").forEach((i) => {
+          i.checked = brands.includes(i.value);
+        });
+        updateBrandLabel();
+        $("vegetarian").checked = q.has("vegetarian");
+        $("vegan").checked = q.has("vegan");
+        $("mayContain").checked = q.has("maycontain");
+        const excluded = (q.get("exclude") || "").split(",");
+        document.querySelectorAll("#allergens input").forEach((i) => {
+          i.checked = excluded.includes(i.value);
+        });
+        if (q.get("view") === "table")
+          document.querySelector('#view-tabs [data-view="table"]').click();
+      }
 
-/* ---------- theme ---------- */
-function applyTheme(name) {
-  $("theme-css").href = THEMES[name];
-  $("theme-switch").checked = name === "darkly";
-  localStorage.setItem("theme", name);
-}
-$("theme-switch").addEventListener("change", (e) => applyTheme(e.target.checked ? "darkly" : "flatly"));
-applyTheme(localStorage.getItem("theme") === "darkly" ? "darkly" : "flatly");
+      // "How it works" is open on wide screens and folded away on phones
+      if (matchMedia("(min-width: 768px)").matches) $("how").open = true;
 
-/* ---------- helpers ---------- */
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const num = (v, unit) => (v === null || v === undefined ? NA : `${v}${unit === "kcal" ? " kcal" : unit}`);
-const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const ageValue = (p) => { const m = /^(\d+)\+ (Months|Years)/.exec(p.age || ""); return m ? Number(m[1]) * (m[2] === "Years" ? 12 : 1) : Infinity; };
+      /* ---------- sidebar ---------- */
+      function setSidebar(open) {
+        $("sidebar").classList.toggle("d-lg-none", !open);
+        $("results").classList.toggle("col-lg-9", open);
+        $("results").classList.toggle("col-lg-12", !open);
+        // the "Show filters" button is only needed (and only on wide screens) while the sidebar is hidden
+        $("sidebar-show").classList.toggle("d-none", open);
+        $("sidebar-show").classList.toggle("d-lg-inline-block", !open);
+        localStorage.setItem("sidebar", open ? "open" : "closed");
+      }
+      $("sidebar-hide").addEventListener("click", () => setSidebar(false));
+      $("sidebar-show").addEventListener("click", () => setSidebar(true));
+      setSidebar(localStorage.getItem("sidebar") !== "closed");
 
-function stars(score) {
-  if (score === null || score === undefined) return '<span class="text-body-secondary" title="Insufficient data to score">–</span>';
-  return `<span class="stars" role="img" aria-label="${score / 2} out of 5 stars" title="${score / 2} / 5" style="--fill:${score * 10}%;--c:${scoreColour(score)}"></span>`;
-}
+      /* ---------- theme ---------- */
+      function applyTheme(name) {
+        $("theme-css").href = THEMES[name];
+        $("theme-switch").checked = name === "darkly";
+        localStorage.setItem("theme", name);
+      }
+      $("theme-switch").addEventListener("change", (e) =>
+        applyTheme(e.target.checked ? "darkly" : "flatly"),
+      );
+      applyTheme(
+        localStorage.getItem("theme") === "darkly" ? "darkly" : "flatly",
+      );
 
-function scoreTable(p) {
-  const rows = Object.entries(SCORES).map(([k, label]) => {
-    const v = p.per_100g?.[k];
-    return `<tr><td>${label}</td><td>${stars(p.scores?.[k])}</td>${p.category ? `<td>${stars(p.category_scores?.[k])}</td>` : ""}<td class="text-body-secondary small">${v == null ? NA : v + "g"}</td></tr>`;
-  }).join("");
-  return `<table class="score-table small"><thead><tr><th></th><th class="text-body-secondary">Overall</th>${p.category ? `<th class="text-body-secondary" title="Compared with other ${esc(p.category)}">In category</th>` : ""}<th class="text-body-secondary">/100g</th></tr></thead><tbody>${rows}</tbody></table>`;
-}
+      /* ---------- helpers ---------- */
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[c],
+        );
+      const num = (v, unit) =>
+        v === null || v === undefined
+          ? NA
+          : `${v}${unit === "kcal" ? " kcal" : unit}`;
+      const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+      const ageValue = (p) => {
+        const m = /^(\d+)\+ (Months|Years)/.exec(p.age || "");
+        return m ? Number(m[1]) * (m[2] === "Years" ? 12 : 1) : Infinity;
+      };
 
-/* ---------- filters ---------- */
-function filtered() {
-  const brands = selectedBrands();
-  const age = $("age").value;
-  const category = $("category").value;
-  const withMay = $("mayContain").checked;
-  const excluded = [...document.querySelectorAll("#allergens input:checked")].map((i) => i.value);
-  const list = products.filter((p) =>
-    (!brands.length || brands.includes(p.brand)) &&
-    (!category || p.category === category) &&
-    (!age || ageValue(p) <= ageValue({ age })) &&
-    (!$("vegetarian").checked || p.vegetarian === true || p.vegan === true) &&
-    (!$("vegan").checked || p.vegan === true) &&
-    !excluded.some((a) => (p.allergens || []).includes(a) || (withMay && (p.may_contain || []).includes(a)))
-  );
-  const sort = $("sort").value;
-  list.sort((a, b) => {
-    if (sort === "name") return a.name.localeCompare(b.name);
-    if (sort === "age") return ageValue(a) - ageValue(b) || a.name.localeCompare(b.name);
-    // best score first, products without a score last
-    // (the category score when a category is selected, else the overall score)
-    const scoreOf = (p) => (category ? p.category_scores : p.scores)?.[sort] ?? -1;
-    const sa = scoreOf(a), sb = scoreOf(b);
-    // within a score band, the better actual value first (fibre: higher; others: lower); missing last
-    const va = a.per_100g?.[sort], vb = b.per_100g?.[sort];
-    const dir = sort === "fibre" ? -1 : 1;
-    const byValue = va == null || vb == null ? (va == null) - (vb == null) : dir * (va - vb);
-    return sb - sa || byValue || a.name.localeCompare(b.name);
-  });
-  return list;
-}
+      function stars(score) {
+        if (score === null || score === undefined)
+          return '<span class="text-body-secondary" title="Insufficient data to score">–</span>';
+        return `<span class="stars" role="img" aria-label="${score / 2} out of 5 stars" title="${score / 2} / 5" style="--fill:${score * 10}%;--c:${scoreColour(score)}"></span>`;
+      }
 
-// "6+ Months" -> "6M+", "3+ Years" -> "3Y+"
-const shortAge = (age) => { const m = /^(\d+)\+ (Months|Years)/.exec(age || ""); return m ? `${m[1]}${m[2][0]}+` : NA; };
+      function scoreTable(p) {
+        const rows = Object.entries(SCORES)
+          .map(([k, label]) => {
+            const v = p.per_100g?.[k];
+            return `<tr><td>${label}</td><td>${stars(p.scores?.[k])}</td>${p.category ? `<td class="score-group">${stars(p.category_scores?.[k])}</td>` : ""}<td class="text-body-secondary small">${v == null ? NA : v + "g"}</td></tr>`;
+          })
+          .join("");
+        return `<table class="score-table small"><thead><tr><th></th><th class="text-body-secondary lh-sm" title="Compared with every snack on this site">All snacks</th>${p.category ? `<th class="text-body-secondary lh-sm score-group" title="Compared only with other ${esc(p.category)}">In category</th>` : ""}<th class="text-body-secondary">/100g</th></tr></thead><tbody>${rows}</tbody></table>`;
+      }
 
-// Average score per brand across the filtered products
-function renderSummary(list) {
-  const category = $("category").value;
-  const brands = [...new Set(list.map((p) => p.brand))].sort();
-  if (!brands.length) { $("summary").innerHTML = ""; return; }
-  const avg = (items, k) => {
-    const v = items.map((p) => (category ? p.category_scores : p.scores)?.[k]).filter((s) => s != null);
-    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
-  };
-  const avgStars = (score) => score == null ? stars(null)
-    : `<span class="stars" role="img" aria-label="${(score / 2).toFixed(1)} out of 5 stars" title="${(score / 2).toFixed(1)} / 5" style="--fill:${score * 10}%;--c:${scoreColour(score)}"></span> <span class="text-body-secondary small">${(score / 2).toFixed(1)}</span>`;
-  // Same order as the product sort: by average score (best first), youngest age, or name
-  const sort = $("sort").value;
-  const sortKey = (b) => {
-    const items = list.filter((p) => p.brand === b);
-    if (sort === "age") return Math.min(...items.map(ageValue));
-    return -(avg(items, sort) ?? -1);
-  };
-  if (sort !== "name") brands.sort((a, b) => sortKey(a) - sortKey(b) || a.localeCompare(b));
-  const rows = brands.map((b) => {
-    const items = list.filter((p) => p.brand === b);
-    return `<tr><td>${esc(b)}</td><td>${items.length}</td>${Object.keys(SCORES).map((k) => `<td class="text-nowrap">${avgStars(avg(items, k))}</td>`).join("")}</tr>`;
-  }).join("");
-  $("summary").innerHTML = `<div class="card card-body py-2">
-    <div class="fw-semibold mb-1">Average score by brand <span class="fw-normal text-body-secondary small">(${category ? "within " + esc(category) : "overall"}, for the products shown, sorted by the Sort by selection)</span></div>
+      /* ---------- filters ---------- */
+      function filtered() {
+        const brands = selectedBrands();
+        const search = $("search").value.trim().toLowerCase();
+        const age = $("age").value;
+        const category = $("category").value;
+        const withMay = $("mayContain").checked;
+        const excluded = [
+          ...document.querySelectorAll("#allergens input:checked"),
+        ].map((i) => i.value);
+        const list = products.filter(
+          (p) =>
+            (!search ||
+              `${p.name} ${p.brand} ${(p.ingredients || []).join(" ")}`
+                .toLowerCase()
+                .includes(search)) &&
+            (!brands.length || brands.includes(p.brand)) &&
+            (!category || p.category === category) &&
+            (!age || ageValue(p) <= ageValue({ age })) &&
+            (!$("vegetarian").checked ||
+              p.vegetarian === true ||
+              p.vegan === true) &&
+            (!$("vegan").checked || p.vegan === true) &&
+            !excluded.some(
+              (a) =>
+                (p.allergens || []).includes(a) ||
+                (withMay && (p.may_contain || []).includes(a)),
+            ),
+        );
+        const sort = $("sort").value;
+        list.sort((a, b) => {
+          if (sort === "name") return a.name.localeCompare(b.name);
+          if (sort === "age")
+            return ageValue(a) - ageValue(b) || a.name.localeCompare(b.name);
+          // best score first, products without a score last
+          // (the category score when a category is selected, else the overall score)
+          const scoreOf = (p) =>
+            (category ? p.category_scores : p.scores)?.[sort] ?? -1;
+          const sa = scoreOf(a),
+            sb = scoreOf(b);
+          // within a score band, the better actual value first (fibre: higher; others: lower); missing last
+          const va = a.per_100g?.[sort],
+            vb = b.per_100g?.[sort];
+          const dir = sort === "fibre" ? -1 : 1;
+          const byValue =
+            va == null || vb == null
+              ? (va == null) - (vb == null)
+              : dir * (va - vb);
+          return sb - sa || byValue || a.name.localeCompare(b.name);
+        });
+        return list;
+      }
+
+      // The count is worked out in scorer.py (ingredient_count; null where there is no list)
+      const ingredientText = (p) =>
+        p.ingredient_count == null
+          ? NA
+          : `${p.ingredient_count} ingredient${p.ingredient_count === 1 ? "" : "s"}${p.ingredients_per_flavour ? " per flavour (longest)" : ""}`;
+
+      // A Google search for a homemade version, using only the product's name
+      // ("Heinz Cheese Pasta Stars Pack of 6 x 200g" -> "homemade cheese pasta stars baby recipe")
+      function homemadeUrl(p) {
+        const name = (p.name || "")
+          .replace(new RegExp(`^${(p.brand || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`, "i"), "")
+          .replace(/\b(baby food|baby snack|multipack|pack of \d+|\d+\s*x\s*\d+\s*(g|ml)?|\d+\s*(gr|g|ml)|\d+\+?\s*months?|\(\d+yrs\+\))\b/gi, " ")
+          .replace(/\([^)]*\)/g, " ")
+          .replace(/[®*]/g, "")
+          .replace(/\s+/g, " ")
+          .trim();
+        return "https://www.google.com/search?q=" + encodeURIComponent(`homemade ${name} baby recipe`);
+      }
+
+      // "6+ Months" -> "6M+", "3+ Years" -> "3Y+"
+      const shortAge = (age) => {
+        const m = /^(\d+)\+ (Months|Years)/.exec(age || "");
+        return m ? `${m[1]}${m[2][0]}+` : NA;
+      };
+
+      // Average score per brand across the filtered products
+      function renderSummary(list) {
+        const category = $("category").value;
+        const brands = [...new Set(list.map((p) => p.brand))].sort();
+        if (!brands.length) {
+          $("summary").innerHTML = "";
+          return;
+        }
+        const avg = (items, k) => {
+          const v = items
+            .map((p) => (category ? p.category_scores : p.scores)?.[k])
+            .filter((s) => s != null);
+          return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+        };
+        const avgStars = (score) =>
+          score == null
+            ? stars(null)
+            : `<span class="stars" role="img" aria-label="${(score / 2).toFixed(1)} out of 5 stars" title="${(score / 2).toFixed(1)} / 5" style="--fill:${score * 10}%;--c:${scoreColour(score)}"></span> <span class="text-body-secondary small">${(score / 2).toFixed(1)}</span>`;
+        // Same order as the product sort: by average score (best first), youngest age, or name
+        const sort = $("sort").value;
+        const sortKey = (b) => {
+          const items = list.filter((p) => p.brand === b);
+          if (sort === "age") return Math.min(...items.map(ageValue));
+          return -(avg(items, sort) ?? -1);
+        };
+        if (sort !== "name")
+          brands.sort((a, b) => sortKey(a) - sortKey(b) || a.localeCompare(b));
+        const rows = brands
+          .map((b) => {
+            const items = list.filter((p) => p.brand === b);
+            return `<tr><td>${esc(b)}</td><td>${items.length}</td>${Object.keys(
+              SCORES,
+            )
+              .map(
+                (k) =>
+                  `<td class="text-nowrap">${avgStars(avg(items, k))}</td>`,
+              )
+              .join("")}</tr>`;
+          })
+          .join("");
+        $("summary").innerHTML = `<div class="card card-body py-2">
+    <div class="fw-semibold mb-1">Average score by brand <span class="fw-normal text-body-secondary small">(${category ? "compared with other " + esc(category) : "compared with all snacks"}, for the products shown, sorted by the Sort by selection)</span></div>
     <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-      <thead><tr><th aria-sort="${sort === "name" ? "ascending" : "none"}"><button class="btn btn-link p-0 fw-bold text-decoration-none" data-sort="name" title="Sort brands by name">Brand ${sort === "name" ? "▲" : "⇅"}</button></th><th>Products</th>${Object.entries(SCORES).map(([k, l]) => `<th aria-sort="${sort === k ? "descending" : "none"}"><button class="btn btn-link p-0 fw-bold text-decoration-none" data-sort="${k}" title="Sort by average ${l.toLowerCase()} score, best first">${l} ${sort === k ? "▼" : "⇅"}</button></th>`).join("")}</tr></thead>
+      <thead><tr><th aria-sort="${sort === "name" ? "ascending" : "none"}"><button class="btn btn-link p-0 fw-bold text-decoration-none" data-sort="name" title="Sort brands by name">Brand ${sort === "name" ? "▲" : "⇅"}</button></th><th>Products</th>${Object.entries(
+        SCORES,
+      )
+        .map(
+          ([k, l]) =>
+            `<th aria-sort="${sort === k ? "descending" : "none"}"><button class="btn btn-link p-0 fw-bold text-decoration-none" data-sort="${k}" title="Sort by average ${l.toLowerCase()} score, best first">${l} ${sort === k ? "▼" : "⇅"}</button></th>`,
+        )
+        .join("")}</tr></thead>
       <tbody>${rows}</tbody></table></div></div>`;
-}
+      }
 
-$("summary").addEventListener("click", (e) => {
-  const btn = e.target.closest("button[data-sort]");
-  if (btn) { $("sort").value = btn.dataset.sort; render(); }
-});
+      $("summary").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-sort]");
+        if (btn) {
+          $("sort").value = btn.dataset.sort;
+          render();
+        }
+      });
 
-const collapsed = new Set(); // categories collapsed in the table view
+      const collapsed = new Set(); // categories collapsed in the table view
 
-function renderTable(list) {
-  const groups = new Map();
-  for (const p of list) {
-    const c = p.category || "No category";
-    if (!groups.has(c)) groups.set(c, []);
-    groups.get(c).push(p);
-  }
-  const names = [...groups.keys()].sort((a, b) => (a === "No category") - (b === "No category") || a.localeCompare(b));
-  const cell = (p, k) => {
-    const v = p.per_100g?.[k];
-    return `<td class="text-nowrap">${stars(p.category_scores?.[k])} <span class="text-body-secondary small">${v == null ? NA : v + "g"}</span></td>`;
-  };
-  const head = `<thead><tr><th>Brand</th><th>Product</th><th>Age</th>${Object.entries(SCORES).map(([k, l]) => `<th aria-sort="${$("sort").value === k ? "descending" : "none"}"><button class="btn btn-link p-0 fw-bold text-decoration-none" data-sort="${k}" title="Sort by ${l.toLowerCase()} score, best first">${l} ${$("sort").value === k ? "▼" : "⇅"}</button></th>`).join("")}</tr></thead>`;
-  const body = names.map((c) => `
-    <tr class="table-active category-row" data-category="${esc(c)}" role="button" tabindex="0" aria-expanded="${!collapsed.has(c)}"><th colspan="7"><span class="chevron">${collapsed.has(c) ? "▸" : "▾"}</span> ${esc(c)} <span class="fw-normal text-body-secondary">(${groups.get(c).length})</span></th></tr>
-    ${groups.get(c).map((p) => `<tr data-in="${esc(c)}" class="${collapsed.has(c) ? "d-none" : ""}">
-      <td>${esc(p.brand)}</td>
-      <td><button class="btn btn-link p-0 text-start" data-id="${esc(p.id)}">${esc(p.name)}</button></td>
-      <td class="text-nowrap">${shortAge(p.age)}</td>
-      ${Object.keys(SCORES).map((k) => cell(p, k)).join("")}
-    </tr>`).join("")}`).join("");
-  $("table").innerHTML = list.length
-    ? `<div class="mb-2"><button class="btn btn-sm btn-neutral" data-collapse="all">Collapse all</button>
+      function renderTable(list) {
+        const groups = new Map();
+        for (const p of list) {
+          const c = p.category || "No category";
+          if (!groups.has(c)) groups.set(c, []);
+          groups.get(c).push(p);
+        }
+        const names = [...groups.keys()].sort(
+          (a, b) =>
+            (a === "No category") - (b === "No category") || a.localeCompare(b),
+        );
+        const cell = (p, k) => {
+          const v = p.per_100g?.[k];
+          return `<td class="text-nowrap">${stars(p.category_scores?.[k])} <span class="text-body-secondary small d-block d-sm-inline">${v == null ? NA : v + "g"}</span></td>`;
+        };
+        const head = `<thead><tr><th><span class="visually-hidden">Compare</span></th><th class="d-none d-sm-table-cell">Brand</th><th>Product</th><th class="d-none d-sm-table-cell">Age</th>${Object.entries(
+          SCORES,
+        )
+          .map(
+            ([k, l]) =>
+              `<th aria-sort="${$("sort").value === k ? "descending" : "none"}"><button class="btn btn-link p-0 fw-bold text-decoration-none" data-sort="${k}" title="Sort by ${l.toLowerCase()} score, best first">${l} ${$("sort").value === k ? "▼" : "⇅"}</button></th>`,
+          )
+          .join("")}</tr></thead>`;
+        const body = names
+          .map(
+            (c) => `
+    <tr class="table-active category-row" data-category="${esc(c)}" role="button" tabindex="0" aria-expanded="${!collapsed.has(c)}"><th colspan="8"><span class="chevron">${collapsed.has(c) ? "▸" : "▾"}</span> ${esc(c)} <span class="fw-normal text-body-secondary">(${groups.get(c).length})</span></th></tr>
+    ${groups
+      .get(c)
+      .map(
+        (
+          p,
+        ) => `<tr data-in="${esc(c)}" class="${collapsed.has(c) ? "d-none" : ""}">
+      <td><input class="form-check-input" type="checkbox" data-compare="${esc(p.id)}" aria-label="Compare ${esc(p.name)}" ${selected.has(p.id) ? "checked" : ""}></td>
+      <td class="d-none d-sm-table-cell">${esc(p.brand)}</td>
+      <td><button class="btn btn-link p-0 text-start" data-id="${esc(p.id)}">${esc(p.name)}</button><div class="d-sm-none small text-body-secondary">${esc(p.brand)} · ${esc(shortAge(p.age))}</div></td>
+      <td class="text-nowrap d-none d-sm-table-cell">${shortAge(p.age)}</td>
+      ${Object.keys(SCORES)
+        .map((k) => cell(p, k))
+        .join("")}
+    </tr>`,
+      )
+      .join("")}`,
+          )
+          .join("");
+        $("table").innerHTML = list.length
+          ? `<div class="mb-2"><button class="btn btn-sm btn-neutral" data-collapse="all">Collapse all</button>
        <button class="btn btn-sm btn-neutral" data-collapse="none">Expand all</button></div>
        <table class="table table-sm table-hover align-middle">${head}<tbody>${body}</tbody></table>
-       <p class="small text-body-secondary">Stars show the score within the category, and values are per 100g.</p>`
-    : '<p class="text-body-secondary">No products match these filters.</p>';
-}
+       <p class="small text-body-secondary">Stars compare each snack with others in the same category (not with all snacks), and values are per 100g.</p>`
+          : '<p class="text-body-secondary">No products match these filters.</p>';
+      }
 
-function render() {
-  writeParams();
-  const list = filtered();
-  $("count").textContent = `${list.length} of ${products.length} products`;
-  renderSummary(list);
-  const tableView = viewName() === "table";
-  $("products").classList.toggle("d-none", tableView);
-  $("table").classList.toggle("d-none", !tableView);
-  if (tableView) return renderTable(list);
-  $("products").innerHTML = list.map((p) => `
+      function render() {
+        writeParams();
+        const list = filtered();
+        $("count").textContent =
+          `${list.length} of ${products.length} products`;
+        renderSummary(list);
+        const tableView = viewName() === "table";
+        $("products").classList.toggle("d-none", tableView);
+        $("table").classList.toggle("d-none", !tableView);
+        if (tableView) {
+          renderTable(list);
+          return updateCompareUI();
+        }
+        $("products").innerHTML =
+          list
+            .map(
+              (p) => `
     <div class="col-md-6 col-xxl-4">
       <div class="card h-100">
         <img src="${esc(p.image_url || PLACEHOLDER)}" alt="${esc(p.name)}" loading="lazy" class="card-img-top bg-white p-2" style="height: 220px; object-fit: contain" onerror="this.onerror=null;this.src=PLACEHOLDER">
@@ -401,24 +861,105 @@ function render() {
             <div class="d-flex flex-wrap align-items-center gap-1"><span class="text-body-secondary me-1">Contains:</span>${p.allergens?.length ? p.allergens.map((a) => `<span class="badge rounded-pill text-bg-secondary">${esc(titleCase(a))}</span>`).join("") : "No allergens stated"}</div>
             ${p.vegan === true || p.vegetarian === true ? `<div class="mt-1"><span class="text-body-secondary">Suitable for:</span> ${p.vegan === true ? "Vegans" : "Vegetarians"}</div>` : ""}
           </div>
+          <p class="small mb-1"><span class="text-body-secondary">Ingredients:</span> ${esc(ingredientText(p))}</p>
+          <p class="small mb-2"><a href="${esc(homemadeUrl(p))}" target="_blank" rel="noopener noreferrer">Make it yourself: search for a homemade version ↗</a></p>
           <p class="text-body-secondary small mb-2">${p.scraped_at ? (p.source === "manual" ? "Entered " : "Scraped ") + esc(p.scraped_at) : "Scrape date " + NA}</p>
-          <button class="btn btn-primary btn-sm mt-auto" data-id="${esc(p.id)}">Details</button>
+          <div class="d-flex align-items-center justify-content-between gap-2 mt-auto">
+            <label class="d-flex align-items-center gap-2 mb-0"><input class="form-check-input mt-0" type="checkbox" data-compare="${esc(p.id)}" ${selected.has(p.id) ? "checked" : ""}> Compare</label>
+            <button class="btn btn-primary btn-sm px-4" data-id="${esc(p.id)}">Details</button>
+          </div>
         </div>
       </div>
-    </div>`).join("") || '<p class="text-body-secondary">No products match these filters.</p>';
-}
+    </div>`,
+            )
+            .join("") ||
+          '<p class="text-body-secondary">No products match these filters.</p>';
+        updateCompareUI();
+      }
 
-/* ---------- detail modal ---------- */
-function showDetail(id) {
-  const p = products.find((x) => x.id === id);
-  $("detail-title").textContent = p.name;
-  const rows = NUTRIENTS.map(([k, label, unit]) =>
-    `<tr><td>${label}</td><td>${num(p.per_100g?.[k], unit)}</td><td>${num(p.per_serving?.[k], unit)}</td></tr>`).join("");
-  $("detail-body").innerHTML = `
+      /* ---------- compare (tick 2 to 6 products) ---------- */
+      const MAX_COMPARE = 6;
+      const selected = new Set();
+
+      function updateCompareUI() {
+        const n = selected.size;
+        $("compare-open").textContent = `Compare (${n})`;
+        $("compare-open").disabled = n < 2;
+        $("compare-clear").classList.toggle("d-none", n === 0);
+        document.querySelectorAll("input[data-compare]").forEach((cb) => {
+          cb.checked = selected.has(cb.dataset.compare);
+          cb.disabled = !cb.checked && n >= MAX_COMPARE;
+          cb.title = cb.disabled ? `You can compare up to ${MAX_COMPARE} products` : "";
+        });
+      }
+
+      function showCompare() {
+        const items = [...selected].map((id) => products.find((x) => x.id === id)).filter(Boolean);
+        const cols = (fn) => items.map((p, i) => `<td>${fn(p, i)}</td>`).join("");
+        const head = items.map((p) => `<th class="compare-col">
+          <img src="${esc(p.image_url || PLACEHOLDER)}" alt="" class="bg-white rounded p-1 mb-1" style="height: 80px; max-width: 100%; object-fit: contain" onerror="this.onerror=null;this.src=PLACEHOLDER">
+          <div>${esc(p.name)}</div>
+          <div class="small text-body-secondary fw-normal">${esc(p.brand)} · ${esc(shortAge(p.age))}${p.category ? " · " + esc(p.category) : ""}</div>
+          <button class="btn btn-link btn-sm p-0" data-remove="${esc(p.id)}">Remove</button></th>`).join("");
+        const section = (label) => `<tr class="table-active"><th colspan="${items.length + 1}">${label}</th></tr>`;
+        const row = (label, fn, cls = "") => `<tr class="${cls}"><td>${label}</td>${cols(fn)}</tr>`;
+        let body = "";
+        for (const [k, label] of Object.entries(SCORES)) {
+          body += section(label);
+          body += row("Per 100g", (p) => (p.per_100g?.[k] == null ? NA : p.per_100g[k] + "g"));
+          body += row("Against all snacks", (p) => stars(p.scores?.[k]));
+          body += row("Against its category", (p) => stars(p.category_scores?.[k]), "score-group");
+        }
+        body += section("Other nutrition per 100g");
+        for (const [k, label, unit] of NUTRIENTS.filter(([k]) => !(k in SCORES)))
+          body += row(label, (p) => num(p.per_100g?.[k], unit));
+        body += section("Ingredients and suitability");
+        body += row("Ingredients", (p) => esc(ingredientText(p)));
+        body += row("Contains", (p) => (p.allergens?.length ? p.allergens.map((a) => esc(titleCase(a))).join(", ") : "None stated"));
+        body += row("Suitable for", (p) => (p.vegan === true ? "Vegans" : p.vegetarian === true ? "Vegetarians" : "Not stated"));
+        $("compare-body").innerHTML = `<div class="table-responsive"><table class="table table-sm compare-table">
+          <thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div>
+          <p class="small text-body-secondary mb-0">Stars: 5 is best, 1 is worst.</p>`;
+        bootstrap.Modal.getOrCreateInstance($("compare")).show();
+      }
+
+      document.addEventListener("change", (e) => {
+        const cb = e.target.closest("input[data-compare]");
+        if (!cb) return;
+        if (cb.checked && selected.size >= MAX_COMPARE) {
+          cb.checked = false;
+          return;
+        }
+        cb.checked ? selected.add(cb.dataset.compare) : selected.delete(cb.dataset.compare);
+        updateCompareUI();
+      });
+      $("compare-open").addEventListener("click", showCompare);
+      $("compare-clear").addEventListener("click", () => {
+        selected.clear();
+        updateCompareUI();
+      });
+      $("compare-body").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-remove]");
+        if (!btn) return;
+        selected.delete(btn.dataset.remove);
+        updateCompareUI();
+        if (selected.size < 2) bootstrap.Modal.getOrCreateInstance($("compare")).hide();
+        else showCompare();
+      });
+
+      /* ---------- detail modal ---------- */
+      function showDetail(id) {
+        const p = products.find((x) => x.id === id);
+        $("detail-title").textContent = p.name;
+        const rows = NUTRIENTS.map(
+          ([k, label, unit]) =>
+            `<tr><td>${label}</td><td>${num(p.per_100g?.[k], unit)}</td><td>${num(p.per_serving?.[k], unit)}</td></tr>`,
+        ).join("");
+        $("detail-body").innerHTML = `
     <img src="${esc(p.image_url || PLACEHOLDER)}" alt="${esc(p.name)}" class="img-fluid d-block mx-auto mb-3 bg-white rounded p-2" style="max-height: 260px" onerror="this.onerror=null;this.src=PLACEHOLDER">
     <p class="text-body-secondary">${p.category ? esc(p.category) : "Category " + NA}</p>
     <p>${p.description ? esc(p.description) : "Description " + NA}</p>
-    <h6>Ingredients</h6>
+    <h6>Ingredients <span class="fw-normal text-body-secondary">(${esc(ingredientText(p))})</span></h6>
     <p>${p.ingredients?.length ? p.ingredients.map(esc).join(", ") : NA}</p>
     <h6>Allergens</h6>
     <p>${p.allergens?.length ? p.allergens.map((a) => esc(titleCase(a))).join(", ") : "None stated"}</p>
@@ -430,79 +971,150 @@ function showDetail(id) {
       <tbody>${rows}</tbody>
     </table>
     <p class="small text-body-secondary mt-2 mb-1">${p.scraped_at ? (p.source === "manual" ? "Entered " : "Scraped ") + esc(p.scraped_at) : "Scrape date " + NA}</p>
-    <a href="${esc(p.url)}" target="_blank" rel="noopener">View on the ${esc(p.brand)} website</a>`;
-  bootstrap.Modal.getOrCreateInstance($("detail")).show();
-}
-$("table").addEventListener("click", (e) => {
-  const sortBtn = e.target.closest("button[data-sort]");
-  if (sortBtn) { $("sort").value = sortBtn.dataset.sort; return render(); }
-  const all = e.target.closest("button[data-collapse]");
-  if (all) {
-    collapsed.clear();
-    if (all.dataset.collapse === "all") document.querySelectorAll(".category-row").forEach((r) => collapsed.add(r.dataset.category));
-    return render();
-  }
-  const row = e.target.closest(".category-row");
-  if (row) {
-    const c = row.dataset.category;
-    collapsed.has(c) ? collapsed.delete(c) : collapsed.add(c);
-    render();
-  }
-});
-$("table").addEventListener("keydown", (e) => {
-  if ((e.key === "Enter" || e.key === " ") && e.target.matches(".category-row")) { e.preventDefault(); e.target.click(); }
-});
-for (const id of ["products", "table"]) $(id).addEventListener("click", (e) => {
-  const btn = e.target.closest("button[data-id]");
-  if (btn) showDetail(btn.dataset.id);
-});
-document.querySelectorAll("#view-tabs button").forEach((tab) => tab.addEventListener("click", () => {
-  document.querySelectorAll("#view-tabs button").forEach((t) => {
-    t.classList.toggle("active", t === tab);
-    t.setAttribute("aria-selected", t === tab);
-  });
-  render();
-}));
+    <a href="${esc(p.url)}" target="_blank" rel="noopener">View on the ${esc(p.brand)} website</a>
+    <br><a href="${esc(homemadeUrl(p))}" target="_blank" rel="noopener noreferrer">Make it yourself: search for a homemade version ↗</a>`;
+        bootstrap.Modal.getOrCreateInstance($("detail")).show();
+      }
+      $("table").addEventListener("click", (e) => {
+        const sortBtn = e.target.closest("button[data-sort]");
+        if (sortBtn) {
+          $("sort").value = sortBtn.dataset.sort;
+          return render();
+        }
+        const all = e.target.closest("button[data-collapse]");
+        if (all) {
+          collapsed.clear();
+          if (all.dataset.collapse === "all")
+            document
+              .querySelectorAll(".category-row")
+              .forEach((r) => collapsed.add(r.dataset.category));
+          return render();
+        }
+        const row = e.target.closest(".category-row");
+        if (row) {
+          const c = row.dataset.category;
+          collapsed.has(c) ? collapsed.delete(c) : collapsed.add(c);
+          render();
+        }
+      });
+      $("table").addEventListener("keydown", (e) => {
+        if (
+          (e.key === "Enter" || e.key === " ") &&
+          e.target.matches(".category-row")
+        ) {
+          e.preventDefault();
+          e.target.click();
+        }
+      });
+      for (const id of ["products", "table"])
+        $(id).addEventListener("click", (e) => {
+          const btn = e.target.closest("button[data-id]");
+          if (btn) showDetail(btn.dataset.id);
+        });
+      document.querySelectorAll("#view-tabs button").forEach((tab) =>
+        tab.addEventListener("click", () => {
+          document.querySelectorAll("#view-tabs button").forEach((t) => {
+            t.classList.toggle("active", t === tab);
+            t.setAttribute("aria-selected", t === tab);
+          });
+          render();
+        }),
+      );
 
-/* ---------- init ---------- */
-function setupControls() {
-  const ages = [...new Set(products.map((p) => p.age).filter(Boolean))].sort((a, b) => ageValue({ age: a }) - ageValue({ age: b }));
-  $("age").insertAdjacentHTML("beforeend", ages.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join(""));
-  const brands = [...new Set(products.map((p) => p.brand).filter(Boolean))].sort();
-  $("brand-menu").innerHTML = `
+      /* ---------- init ---------- */
+      function setupControls() {
+        const ages = [
+          ...new Set(products.map((p) => p.age).filter(Boolean)),
+        ].sort((a, b) => ageValue({ age: a }) - ageValue({ age: b }));
+        $("age").insertAdjacentHTML(
+          "beforeend",
+          ages
+            .map((a) => `<option value="${esc(a)}">${esc(a)}</option>`)
+            .join(""),
+        );
+        const brands = [
+          ...new Set(products.map((p) => p.brand).filter(Boolean)),
+        ].sort();
+        $("brand-menu").innerHTML =
+          `
     <div class="d-flex justify-content-between small mb-1">
       <button type="button" class="btn btn-link btn-sm p-0" data-brands="all">Select all</button>
       <button type="button" class="btn btn-link btn-sm p-0" data-brands="none">Unselect all</button>
-    </div>` + brands.map((b) => `
+    </div>` +
+          brands
+            .map(
+              (b) => `
     <div class="form-check mb-0">
       <input class="form-check-input" type="checkbox" id="br-${esc(b)}" value="${esc(b)}">
       <label class="form-check-label d-block" for="br-${esc(b)}">${esc(b)}</label>
-    </div>`).join("");
-  const categories = [...new Set(products.map((p) => p.category).filter(Boolean))].sort();
-  $("category").insertAdjacentHTML("beforeend", categories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join(""));
-  $("sort").innerHTML =
-    '<option value="name">Name</option><option value="age">Youngest age first</option>' +
-    Object.entries(SCORES).map(([k, l]) => `<option value="${k}">${l} score (best first)</option>`).join("");
-  $("sort").value = DEFAULT_SORT;
-  const allergens = [...new Set(products.flatMap((p) => [...(p.allergens || []), ...(p.may_contain || [])]))].sort();
-  $("allergens").innerHTML = allergens.map((a) => `
+    </div>`,
+            )
+            .join("");
+        const categories = [
+          ...new Set(products.map((p) => p.category).filter(Boolean)),
+        ].sort();
+        $("category").insertAdjacentHTML(
+          "beforeend",
+          categories
+            .map((c) => `<option value="${esc(c)}">${esc(c)}</option>`)
+            .join(""),
+        );
+        $("sort").innerHTML =
+          '<option value="name">Name</option><option value="age">Youngest age first</option>' +
+          Object.entries(SCORES)
+            .map(
+              ([k, l]) =>
+                `<option value="${k}">${l} score (best first)</option>`,
+            )
+            .join("");
+        $("sort").value = DEFAULT_SORT;
+        const allergens = [
+          ...new Set(
+            products.flatMap((p) => [
+              ...(p.allergens || []),
+              ...(p.may_contain || []),
+            ]),
+          ),
+        ].sort();
+        $("allergens").innerHTML =
+          allergens
+            .map(
+              (a) => `
     <div class="form-check mb-0">
       <input class="form-check-input" type="checkbox" id="al-${esc(a)}" value="${esc(a)}">
       <label class="form-check-label" for="al-${esc(a)}">${esc(titleCase(a))}</label>
-    </div>`).join("") || `<span class="text-body-secondary">${NA}</span>`;
-  document.querySelectorAll("#brand-menu input,#category,#age,#sort,#vegetarian,#vegan,#mayContain,#allergens input").forEach((el) =>
-    el.addEventListener("change", () => { updateBrandLabel(); render(); }));
-  readParams();
-}
+    </div>`,
+            )
+            .join("") || `<span class="text-body-secondary">${NA}</span>`;
+        document
+          .querySelectorAll(
+            "#brand-menu input,#category,#age,#sort,#vegetarian,#vegan,#mayContain,#allergens input",
+          )
+          .forEach((el) =>
+            el.addEventListener("change", () => {
+              updateBrandLabel();
+              render();
+            }),
+          );
+        $("search").addEventListener("input", render);
+        readParams();
+      }
 
-fetch("products.json")
-  .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-  .then((data) => {
-    products = data; setupControls(); render(); })
-  .catch((e) => {
-    $("error").classList.remove("d-none");
-    $("error").textContent = `Could not load products.json (${e.message}). If you opened this file directly, serve the folder instead: python3 -m http.server --directory site`;
-  });
-</script>
-</body>
+      fetch("products.json")
+        .then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json();
+        })
+        .then((data) => {
+          products = data;
+          setupControls();
+          render();
+        })
+        .catch((e) => {
+          $("error").classList.remove("d-none");
+          $("error").textContent =
+            `Could not load products.json (${e.message}). If you opened this file directly, serve the folder instead: python3 -m http.server --directory site`;
+        });
+    </script>
+  </body>
 </html>

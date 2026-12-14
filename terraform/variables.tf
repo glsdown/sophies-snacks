@@ -20,6 +20,18 @@ variable "region" {
   default     = "eu-west-2"
 }
 
+variable "github_repository" {
+  description = "GitHub repository (owner/name) whose main branch may deploy the site"
+  type        = string
+  default     = "glsdown/sophies-snacks"
+}
+
+variable "create_github_oidc_provider" {
+  description = "Create the account's GitHub OIDC provider. Set to false if the account already has one."
+  type        = bool
+  default     = true
+}
+
 variable "budget_alert_email" {
   description = "Email address that receives the cost budget alerts"
   type        = string

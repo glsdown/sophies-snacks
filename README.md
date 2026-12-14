@@ -141,6 +141,21 @@ After running the pipeline (or changing `site/index.html`):
 
 This syncs `site/` to the S3 bucket (deleting files that are no longer in `site/`, and skipping `.DS_Store` and `.zip` files) and invalidates `/index.html` and `/products.json` in CloudFront, so changes show within a minute or so. It reads the bucket and distribution from the Terraform outputs, or from the `BUCKET` and `DISTRIBUTION_ID` environment variables if set, which lets it run from a machine without the Terraform state.
 
+#### Automatic deploy (GitHub Actions)
+
+`.github/workflows/deploy.yml` runs `./deploy.sh` on every push to `main` (and manually via "Run workflow"). It deploys whatever is committed in `site/`, so run the pipeline and commit `site/products.json` first.
+
+It authenticates with GitHub OIDC, so no AWS keys are stored. `terraform/github_actions.tf` creates an IAM role that only the `main` branch of `github_repository` can assume, limited to syncing the bucket and invalidating the distribution. If the AWS account already has a GitHub OIDC provider, set `create_github_oidc_provider = false` in `terraform.tfvars`. After `terraform apply`, add these as repository **variables** (Settings > Secrets and variables > Actions > Variables). None are secret:
+
+| Variable | Value |
+|----------|-------|
+| `AWS_ROLE_ARN` | `terraform output -raw github_deploy_role_arn` |
+| `AWS_REGION` | Bucket region (`eu-west-2` by default) |
+| `S3_SITE_BUCKET` | `terraform output -raw bucket_name` |
+| `DISTRIBUTION_ID` | `terraform output -raw distribution_id` |
+
+`S3_SITE_BUCKET` and `DISTRIBUTION_ID` are needed because CI has no Terraform state.
+
 A typical data refresh is: `python3 orchestrator.py`, check `data/errors/` and `data/dedupe_report.json`, look at the site locally, then `./deploy.sh`.
 
 ---
@@ -336,6 +351,7 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
   - Where an Organix product says allergens are "highlighted in CAPITAL letters", the capitalised ingredient words are used as its allergens.
   - Where an Ella's Kitchen product is in several product ranges, the first in the site's filter order is used as its category (a stop-gap until categories are consolidated).
   - Ella's Kitchen multipacks ('4 x 80g') have the single-unit weight as serving size, as the table's second column is per pot, bag or stick. A "Per Pack"-only table is used only when the descriptor states 100g.
+  - Kiddylicious ingredient text can end with "May contain …": that part is not an ingredient, and the short allergen names in it are added to `may_contain`.
   - Ella's Kitchen "I may contain…" lines in the ingredients give `may_contain` (they are not ingredients).
   - Little Freddie only gives per 100g, so `per_serving` is left empty. Its serving size is the pack weight in the product image's filename (`..._130g_...`), null when the filename has none. Its age comes from the listing card's age tag, as product pages don't state it. The Weaning Bundle is skipped.
   - Little Yeos has no product pages: the URL is the range page plus the sub-range anchor, and a product listed in two sub-ranges is kept once (first). Multi-flavour entries are one product with one nutrition table; each flavour's ingredients are kept, starting with its label (`PEACH: Organic yogurt…`). Serving size is the single-unit weight ('6 X 45g' → 45), null where sizes differ. Age and fibre are null, and only per 100g is given.
@@ -349,6 +365,7 @@ The infrastructure is in `terraform/`: a private S3 bucket, a CloudFront distrib
 - **Normalisation applied to every product** (`BaseScraper.normalise_products`): whitespace in names, descriptions and ingredient lists is tidied; `1+ Years` becomes `12+ Months`; `serving_size_g` is a number; and where a brand states fibre for some products, one without it is given 0 (a brand that never states fibre stays null, unless its scraper sets `fibre_is_zero_if_missing`, as for the all-yoghurt Little Yeos and The Collective, where a missing fibre figure means 0, also set by hand on the Pudstars).
 - **Assumed values (deliberate exceptions).** Two products whose pages state no age have it set by the owner in `AGE_OVERRIDES` (Heinz Macaroni & Cheese tray: 12+ Months; Piccolo Strawberry Fruit Crisplets: 18+ Months). The Collective and Little Yeos state no age, so every product is `4+ Months`. The Collective's names are title-cased (the site has them in lower case). Little Yeos has no descriptions, so each is written from a template (`DESCRIPTION_TEMPLATE` in `little_yeos.py`). Calculated nutrition is rounded like a label: kcal whole, salt 2 dp, other grams 1 dp.
 - **De-duplication.** `dedupe.py` runs between combining and scoring. Products from the same brand with the same name (ignoring "Multipack", "Clearance", "4x15g" and similar) and identical per-100g nutrition are merged: the single item is kept over a pack, then the most complete, then the first, and the others' URLs go in `also_listed`. Same recipe under different names is not merged but listed for review, unless confirmed distinct in `KNOWN_DISTINCT` (Little Yeos Greek-style Mini Pots and Greek Style Pouch). Everything removed or to review is written to `data/dedupe_report.json`.
+- **Ingredient count.** `scorer.py` adds `ingredient_count` (commas inside brackets don't count; a multi-flavour product is counted per flavour using the longest list, flagged by `ingredients_per_flavour`) and leaves it null where there is no list or the text is a paragraph. The site just displays it.
 - **Category scores.** `scorer.py` adds `category_scores` (same 1-10 scoring, among products in the same category) beside the overall `scores`. The site shows both on each card, and uses the category scores for sorting when a category is selected.
 - **Manual products.** The Collective's Pudstars buttons open the Super Spoonies popups, so there is no Pudstars data to scrape. They are entered by hand in `manual.json` from the Tesco product pages.
   - Piccolo marks allergens by underlining whole ingredient phrases. Each is stored as the allergen names it states ('Organic Whole Milk Yoghurt (50%)' -> `milk`; 'gluten free' does not state gluten). A phrase that states none ('Organic Bananas (35%)') is dropped. Cheese, cheddar and parmigiano state `milk`, and Piccolo's 'peanuts nuts' means `peanuts` and `nuts`.
