@@ -26,6 +26,12 @@ variable "github_repository" {
   default     = "glsdown/sophies-snacks"
 }
 
+variable "github_subject_prefix" {
+  description = "The repository's OIDC subject prefix when it uses immutable subject claims. See: gh api repos/OWNER/NAME/actions/oidc/customization/sub"
+  type        = string
+  default     = "repo:glsdown@52132406/sophies-snacks@1492106869"
+}
+
 variable "create_github_oidc_provider" {
   description = "Create the account's GitHub OIDC provider. Set to false if the account already has one."
   type        = bool

@@ -34,11 +34,16 @@ data "aws_iam_policy_document" "github_assume" {
       values   = ["sts.amazonaws.com"]
     }
 
-    # Only the main branch of this repository
+    # Only the main branch of this repository. A repository can use "immutable"
+    # subject claims, which replace the name with its numeric IDs
+    # (repo:owner@123/name@456), so both forms are accepted.
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:ref:refs/heads/main"]
+      values = compact([
+        "repo:${var.github_repository}:ref:refs/heads/main",
+        var.github_subject_prefix == null ? null : "${var.github_subject_prefix}:ref:refs/heads/main",
+      ])
     }
   }
 }
