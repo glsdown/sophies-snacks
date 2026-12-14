@@ -239,7 +239,12 @@ class KiddyliciousScraper(BaseScraper):
             "category": self._parse_category(product.get("range_filters")),
             "ingredients": self._split_ingredients(product.get("ingredients_text")),
             "allergens": allergens,
-            "may_contain": may_contain,
+            "may_contain": list(
+                dict.fromkeys(
+                    may_contain
+                    + self._inline_may_contain(product.get("ingredients_text"))
+                )
+            ),
             "warnings": allergen_notes + self._parse_warnings(product.get("notice")),
             "vegetarian": vegetarian,
             "vegan": vegan,
@@ -315,10 +320,26 @@ class KiddyliciousScraper(BaseScraper):
         return [m.group() if m else notice]
 
     @staticmethod
+    def _inline_may_contain(text: str | None) -> list[str]:
+        """
+        '..., thiamin (vitamin B1). May contain egg, almond and milk' -> ['egg', 'almond', 'milk'].
+        Only short phrases are used ('other cereals containing gluten' is skipped).
+        """
+        m = re.search(r"\bmay contain\b(.*)$", text or "", flags=re.IGNORECASE)
+        if not m:
+            return []
+        parts = re.split(r",|&|\band\b", m.group(1))
+        names = [normalise_allergen(part) for part in parts]
+        return [n for n in names if n and len(n.split()) <= 2]
+
+    @staticmethod
     def _split_ingredients(text: str | None) -> list[str]:
         """'Rice flour (75%), tapioca starch, ...' -> list, splitting only on top-level commas"""
         if not text:
             return []
+        # A trailing "May contain ..." is an allergen note, not an ingredient
+        # (the allergen notes on the page fill may_contain)
+        text = re.split(r"[.\s]*\bmay contain\b", text, maxsplit=1, flags=re.IGNORECASE)[0]
         items, depth, current = [], 0, ""
         for char in text.strip().rstrip("."):
             if char in "([":

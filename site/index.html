@@ -669,6 +669,12 @@
         return list;
       }
 
+      // The count is worked out in scorer.py (ingredient_count; null where there is no list)
+      const ingredientText = (p) =>
+        p.ingredient_count == null
+          ? NA
+          : `${p.ingredient_count} ingredient${p.ingredient_count === 1 ? "" : "s"}${p.ingredients_per_flavour ? " per flavour (longest)" : ""}`;
+
       // A Google search for a homemade version, using only the product's name
       // ("Heinz Cheese Pasta Stars Pack of 6 x 200g" -> "homemade cheese pasta stars baby recipe")
       function homemadeUrl(p) {
@@ -833,6 +839,7 @@
             <div class="d-flex flex-wrap align-items-center gap-1"><span class="text-body-secondary me-1">Contains:</span>${p.allergens?.length ? p.allergens.map((a) => `<span class="badge rounded-pill text-bg-secondary">${esc(titleCase(a))}</span>`).join("") : "No allergens stated"}</div>
             ${p.vegan === true || p.vegetarian === true ? `<div class="mt-1"><span class="text-body-secondary">Suitable for:</span> ${p.vegan === true ? "Vegans" : "Vegetarians"}</div>` : ""}
           </div>
+          <p class="small mb-1"><span class="text-body-secondary">Ingredients:</span> ${esc(ingredientText(p))}</p>
           <p class="small mb-2"><a href="${esc(homemadeUrl(p))}" target="_blank" rel="noopener noreferrer">Make it yourself: search for a homemade version ↗</a></p>
           <p class="text-body-secondary small mb-2">${p.scraped_at ? (p.source === "manual" ? "Entered " : "Scraped ") + esc(p.scraped_at) : "Scrape date " + NA}</p>
           <div class="d-flex align-items-center justify-content-between gap-2 mt-auto">
@@ -885,6 +892,7 @@
         for (const [k, label, unit] of NUTRIENTS.filter(([k]) => !(k in SCORES)))
           body += row(label, (p) => num(p.per_100g?.[k], unit));
         body += section("Ingredients and suitability");
+        body += row("Ingredients", (p) => esc(ingredientText(p)));
         body += row("Contains", (p) => (p.allergens?.length ? p.allergens.map((a) => esc(titleCase(a))).join(", ") : "None stated"));
         body += row("Suitable for", (p) => (p.vegan === true ? "Vegans" : p.vegetarian === true ? "Vegetarians" : "Not stated"));
         $("compare-body").innerHTML = `<div class="table-responsive"><table class="table table-sm compare-table">
@@ -929,7 +937,7 @@
     <img src="${esc(p.image_url || PLACEHOLDER)}" alt="${esc(p.name)}" class="img-fluid d-block mx-auto mb-3 bg-white rounded p-2" style="max-height: 260px" onerror="this.onerror=null;this.src=PLACEHOLDER">
     <p class="text-body-secondary">${p.category ? esc(p.category) : "Category " + NA}</p>
     <p>${p.description ? esc(p.description) : "Description " + NA}</p>
-    <h6>Ingredients</h6>
+    <h6>Ingredients <span class="fw-normal text-body-secondary">(${esc(ingredientText(p))})</span></h6>
     <p>${p.ingredients?.length ? p.ingredients.map(esc).join(", ") : NA}</p>
     <h6>Allergens</h6>
     <p>${p.allergens?.length ? p.allergens.map((a) => esc(titleCase(a))).join(", ") : "None stated"}</p>
