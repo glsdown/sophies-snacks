@@ -90,6 +90,23 @@
     #results-header { position: sticky; top: 0; z-index: 5; background: var(--bs-body-bg); padding: .5rem 0; }
     .compare-table th, .compare-table td { vertical-align: middle; text-align: center; }
     .compare-table th:first-child, .compare-table td:first-child { text-align: left; }
+    .compare-col { min-width: 8rem; }
+    @media (min-width: 576px) { .compare-col { min-width: 10rem; } }
+    .hero-img { height: 130px; }
+    @media (min-width: 768px) { .hero-img { height: 240px; } }
+    /* Phones: the table drops the Brand and Age columns (shown under the name instead) so it fits */
+    @media (max-width: 575.98px) {
+      #table .stars { font-size: .62rem; letter-spacing: 0; }
+      #table td .small { font-size: .7rem; }
+      #table tbody td:nth-child(3) { width: 6rem; word-break: break-word; }
+      #table th, #table td { padding-left: .25rem; padding-right: .25rem; }
+      #table thead .btn { font-size: .8rem; }
+    }
+    /* Comparison: keep the row labels in view while the products scroll sideways */
+    .compare-table th:first-child:not([colspan]), .compare-table td:first-child {
+      position: sticky; left: 0; z-index: 1; background: var(--bs-body-bg); min-width: 6.5rem;
+    }
+    .compare-table tr.score-group td:first-child { background: var(--bs-body-bg); }
     .score-group {
         background: rgba(128, 128, 128, 0.15);
       }
@@ -144,21 +161,22 @@
 
     <header class="container py-4">
       <div class="row align-items-center g-4">
-        <div class="col-auto">
+        <div class="col-12 col-md-auto">
           <img
             src="images/sophies-snacks-logo.png"
             alt="Sophie's Snacks"
-            class="d-block mx-auto"
-            style="height: 240px"
+            class="d-block mx-auto hero-img"
           />
         </div>
-        <div class="col">
+        <div class="col-12 col-md">
           <h2 class="h3">Compare baby and toddler snacks, side by side</h2>
           <p class="mb-2">
             We've gathered the nutrition and ingredients for snacks from popular
             baby food brands, so you can see at a glance which ones are lower in
             sugar and salt, and higher in fibre.
           </p>
+          <details id="how" class="mb-2">
+          <summary class="fw-semibold mb-1">How it works</summary>
           <ul class="mb-2">
             <li>
               <strong>Stars show how a snack compares.</strong> Sugar, salt,
@@ -177,6 +195,7 @@
               snack in one list.
             </li>
           </ul>
+          </details>
           <p class="small text-body-secondary mb-0">
             Everything comes from the brands' own websites. Where a brand
             doesn't say, you'll see "N/A". Always check the packaging before
@@ -550,6 +569,9 @@
           document.querySelector('#view-tabs [data-view="table"]').click();
       }
 
+      // "How it works" is open on wide screens and folded away on phones
+      if (matchMedia("(min-width: 768px)").matches) $("how").open = true;
+
       /* ---------- sidebar ---------- */
       function setSidebar(open) {
         $("sidebar").classList.toggle("d-lg-none", !open);
@@ -771,9 +793,9 @@
         );
         const cell = (p, k) => {
           const v = p.per_100g?.[k];
-          return `<td class="text-nowrap">${stars(p.category_scores?.[k])} <span class="text-body-secondary small">${v == null ? NA : v + "g"}</span></td>`;
+          return `<td class="text-nowrap">${stars(p.category_scores?.[k])} <span class="text-body-secondary small d-block d-sm-inline">${v == null ? NA : v + "g"}</span></td>`;
         };
-        const head = `<thead><tr><th><span class="visually-hidden">Compare</span></th><th>Brand</th><th>Product</th><th>Age</th>${Object.entries(
+        const head = `<thead><tr><th><span class="visually-hidden">Compare</span></th><th class="d-none d-sm-table-cell">Brand</th><th>Product</th><th class="d-none d-sm-table-cell">Age</th>${Object.entries(
           SCORES,
         )
           .map(
@@ -792,9 +814,9 @@
           p,
         ) => `<tr data-in="${esc(c)}" class="${collapsed.has(c) ? "d-none" : ""}">
       <td><input class="form-check-input" type="checkbox" data-compare="${esc(p.id)}" aria-label="Compare ${esc(p.name)}" ${selected.has(p.id) ? "checked" : ""}></td>
-      <td>${esc(p.brand)}</td>
-      <td><button class="btn btn-link p-0 text-start" data-id="${esc(p.id)}">${esc(p.name)}</button></td>
-      <td class="text-nowrap">${shortAge(p.age)}</td>
+      <td class="d-none d-sm-table-cell">${esc(p.brand)}</td>
+      <td><button class="btn btn-link p-0 text-start" data-id="${esc(p.id)}">${esc(p.name)}</button><div class="d-sm-none small text-body-secondary">${esc(p.brand)} · ${esc(shortAge(p.age))}</div></td>
+      <td class="text-nowrap d-none d-sm-table-cell">${shortAge(p.age)}</td>
       ${Object.keys(SCORES)
         .map((k) => cell(p, k))
         .join("")}
@@ -874,7 +896,7 @@
       function showCompare() {
         const items = [...selected].map((id) => products.find((x) => x.id === id)).filter(Boolean);
         const cols = (fn) => items.map((p, i) => `<td>${fn(p, i)}</td>`).join("");
-        const head = items.map((p) => `<th style="min-width: 10rem">
+        const head = items.map((p) => `<th class="compare-col">
           <img src="${esc(p.image_url || PLACEHOLDER)}" alt="" class="bg-white rounded p-1 mb-1" style="height: 80px; max-width: 100%; object-fit: contain" onerror="this.onerror=null;this.src=PLACEHOLDER">
           <div>${esc(p.name)}</div>
           <div class="small text-body-secondary fw-normal">${esc(p.brand)} · ${esc(shortAge(p.age))}${p.category ? " · " + esc(p.category) : ""}</div>
