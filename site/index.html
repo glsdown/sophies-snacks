@@ -239,6 +239,10 @@
                 Clear filters
               </button>
               <div class="mb-2">
+                <label class="form-label small mb-1" for="search">Search</label>
+                <input id="search" type="search" class="form-control form-control-sm" placeholder="Name, brand or ingredient" autocomplete="off">
+              </div>
+              <div class="mb-2">
                 <label class="form-label small mb-1" for="category"
                   >Category</label
                 >
@@ -483,7 +487,7 @@
       });
 
       function clearFilters() {
-        for (const id of ["category", "age"]) $(id).value = "";
+        for (const id of ["category", "age", "search"]) $(id).value = "";
         $("sort").value = DEFAULT_SORT;
         for (const id of ["vegetarian", "vegan", "mayContain"])
           $(id).checked = false;
@@ -506,6 +510,7 @@
         const q = new URLSearchParams();
         for (const id of ["category", "age"])
           if ($(id).value) q.set(id, $(id).value);
+        if ($("search").value.trim()) q.set("q", $("search").value.trim());
         for (const b of selectedBrands()) q.append("brand", b);
         if ($("sort").value !== DEFAULT_SORT) q.set("sort", $("sort").value);
         if ($("vegetarian").checked) q.set("vegetarian", "1");
@@ -528,6 +533,7 @@
         const q = new URLSearchParams(location.search);
         for (const id of ["category", "age", "sort"])
           if (q.has(id)) $(id).value = q.get(id);
+        $("search").value = q.get("q") || "";
         const brands = q.getAll("brand");
         document.querySelectorAll("#brand-menu input").forEach((i) => {
           i.checked = brands.includes(i.value);
@@ -613,6 +619,7 @@
       /* ---------- filters ---------- */
       function filtered() {
         const brands = selectedBrands();
+        const search = $("search").value.trim().toLowerCase();
         const age = $("age").value;
         const category = $("category").value;
         const withMay = $("mayContain").checked;
@@ -621,6 +628,10 @@
         ].map((i) => i.value);
         const list = products.filter(
           (p) =>
+            (!search ||
+              `${p.name} ${p.brand} ${(p.ingredients || []).join(" ")}`
+                .toLowerCase()
+                .includes(search)) &&
             (!brands.length || brands.includes(p.brand)) &&
             (!category || p.category === category) &&
             (!age || ageValue(p) <= ageValue({ age })) &&
@@ -656,6 +667,19 @@
           return sb - sa || byValue || a.name.localeCompare(b.name);
         });
         return list;
+      }
+
+      // A Google search for a homemade version, using only the product's name
+      // ("Heinz Cheese Pasta Stars Pack of 6 x 200g" -> "homemade cheese pasta stars baby recipe")
+      function homemadeUrl(p) {
+        const name = (p.name || "")
+          .replace(new RegExp(`^${(p.brand || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`, "i"), "")
+          .replace(/\b(baby food|baby snack|multipack|pack of \d+|\d+\s*x\s*\d+\s*(g|ml)?|\d+\s*(gr|g|ml)|\d+\+?\s*months?|\(\d+yrs\+\))\b/gi, " ")
+          .replace(/\([^)]*\)/g, " ")
+          .replace(/[®*]/g, "")
+          .replace(/\s+/g, " ")
+          .trim();
+        return "https://www.google.com/search?q=" + encodeURIComponent(`homemade ${name} baby recipe`);
       }
 
       // "6+ Months" -> "6M+", "3+ Years" -> "3Y+"
@@ -809,6 +833,7 @@
             <div class="d-flex flex-wrap align-items-center gap-1"><span class="text-body-secondary me-1">Contains:</span>${p.allergens?.length ? p.allergens.map((a) => `<span class="badge rounded-pill text-bg-secondary">${esc(titleCase(a))}</span>`).join("") : "No allergens stated"}</div>
             ${p.vegan === true || p.vegetarian === true ? `<div class="mt-1"><span class="text-body-secondary">Suitable for:</span> ${p.vegan === true ? "Vegans" : "Vegetarians"}</div>` : ""}
           </div>
+          <p class="small mb-2"><a href="${esc(homemadeUrl(p))}" target="_blank" rel="noopener noreferrer">Make it yourself: search for a homemade version ↗</a></p>
           <p class="text-body-secondary small mb-2">${p.scraped_at ? (p.source === "manual" ? "Entered " : "Scraped ") + esc(p.scraped_at) : "Scrape date " + NA}</p>
           <div class="d-flex align-items-center justify-content-between gap-2 mt-auto">
             <label class="d-flex align-items-center gap-2 mb-0"><input class="form-check-input mt-0" type="checkbox" data-compare="${esc(p.id)}" ${selected.has(p.id) ? "checked" : ""}> Compare</label>
@@ -916,7 +941,8 @@
       <tbody>${rows}</tbody>
     </table>
     <p class="small text-body-secondary mt-2 mb-1">${p.scraped_at ? (p.source === "manual" ? "Entered " : "Scraped ") + esc(p.scraped_at) : "Scrape date " + NA}</p>
-    <a href="${esc(p.url)}" target="_blank" rel="noopener">View on the ${esc(p.brand)} website</a>`;
+    <a href="${esc(p.url)}" target="_blank" rel="noopener">View on the ${esc(p.brand)} website</a>
+    <br><a href="${esc(homemadeUrl(p))}" target="_blank" rel="noopener noreferrer">Make it yourself: search for a homemade version ↗</a>`;
         bootstrap.Modal.getOrCreateInstance($("detail")).show();
       }
       $("table").addEventListener("click", (e) => {
@@ -1040,6 +1066,7 @@
               render();
             }),
           );
+        $("search").addEventListener("input", render);
         readParams();
       }
 
